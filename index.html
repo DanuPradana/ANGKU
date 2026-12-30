@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Jalur Kuningan — Game Strategi Transit & Wisata</title>
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -63,6 +63,7 @@
         <button class="icon-btn active" id="btn-speed1" title="Kecepatan Normal">1×</button>
         <button class="icon-btn" id="btn-speed2" title="Kecepatan Cepat">2×</button>
         <div class="ctrl-sep"></div>
+        <button class="icon-btn active" id="btn-map-style" title="Ganti tampilan peta: Google Maps Style / Atlas">🗺️ GMap</button>
         <button class="icon-btn" id="btn-roads" title="Tampilkan/Sembunyikan Jalan Asli">Jalan</button>
         <button class="icon-btn" id="btn-mute" title="Suara">🔊</button>
         <button class="icon-btn" id="btn-restart" title="Mulai Ulang">↺</button>
@@ -160,10 +161,11 @@
     <div class="sc-coords" id="sc-coords">-</div>
     <div class="sc-story" id="sc-story"></div>
     <div class="sc-stats">
-      <span id="sc-wait">Menunggu: 0/6</span>
-      <span id="sc-lvl">Terminal Lv.1</span>
+      <span id="sc-wait">Menunggu: 0/5</span>
+      <span id="sc-lvl">Halte Lv.1</span>
     </div>
-    <button class="sc-upgrade" id="sc-upgrade-btn">Perluas Terminal (Rp 75rb)</button>
+    <button class="sc-upgrade" id="sc-upgrade-btn">Upgrade Halte Lv.2 (Rp 45rb)</button>
+    <button class="sc-upgrade terminal-btn hidden" id="sc-terminal-btn">🏗️ Upgrade jadi Terminal (Rp 110rb)</button>
   </div>
 
   <!-- Title / Start Overlay -->
@@ -452,9 +454,10 @@
     </div>
   </div>
 
-  <script src="data/kuningan_map_data.js?v=6"></script>
-  <script src="js/audio.js?v=6"></script>
-  <script src="js/vehicle3d.js?v=6"></script>
-  <script src="js/game.js?v=6"></script>
+  <script src="data/kuningan_map_data.js?v=7"></script>
+  <script src="data/kuningan_road_graph.js?v=7"></script>
+  <script src="js/audio.js?v=7"></script>
+  <script src="js/vehicle3d.js?v=7"></script>
+  <script src="js/game.js?v=7"></script>
 </body>
 </html>

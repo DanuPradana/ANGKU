@@ -107,6 +107,7 @@
   const btnPause = document.getElementById("btn-pause");
   const btnSpeed1 = document.getElementById("btn-speed1");
   const btnSpeed2 = document.getElementById("btn-speed2");
+  const btnMapStyle = document.getElementById("btn-map-style");
   const btnRoads = document.getElementById("btn-roads");
   const btnMute = document.getElementById("btn-mute");
   const btnRestart = document.getElementById("btn-restart");
@@ -137,6 +138,7 @@
   const btnStoryStart = document.getElementById("btn-story-start");
   const scLvl = document.getElementById("sc-lvl");
   const scUpgradeBtn = document.getElementById("sc-upgrade-btn");
+  const scTerminalBtn = document.getElementById("sc-terminal-btn");
   const scClose = document.getElementById("sc-close");
 
   // Categories mapped from real Kuningan destination types (+ Cirebon & Majalengka external hubs)
@@ -586,6 +588,67 @@
   let baseMapCanvas = null;
   let roadsCanvas = null;
   let showRoads = true;
+  let mapStyle = "gmap"; // "gmap" (crisp Google Maps vector style) | "atlas" (warm illustrated atlas)
+  const ROAD_DATA = window.KUNINGAN_ROADS || { roads: [], paths: {} };
+  const pathMetaCache = {};
+
+  function getRoadPath(idA, idB) {
+    if (!idA || !idB || idA === idB) return null;
+    const key = idA < idB ? `${idA}|${idB}` : `${idB}|${idA}`;
+    const raw = ROAD_DATA.paths && ROAD_DATA.paths[key];
+    if (!raw || raw.length < 2) {
+      const a = nodeById[idA];
+      const b = nodeById[idB];
+      if (!a || !b) return null;
+      return [[a.x, a.y], [b.x, b.y]];
+    }
+    return idA < idB ? raw : [...raw].reverse();
+  }
+
+  function getPathMeta(idA, idB) {
+    const key = idA < idB ? `${idA}|${idB}` : `${idB}|${idA}`;
+    if (pathMetaCache[key]) return pathMetaCache[key];
+    const pts = (ROAD_DATA.paths && ROAD_DATA.paths[key]) || null;
+    if (!pts || pts.length < 2) {
+      const a = nodeById[idA];
+      const b = nodeById[idB];
+      const d = a && b ? Math.hypot(b.x - a.x, b.y - a.y) : 1;
+      return { pts: a && b ? [[a.x, a.y], [b.x, b.y]] : [[0, 0], [1, 1]], cum: [0, d], total: d };
+    }
+    const cum = [0];
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+      total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      cum.push(total);
+    }
+    const meta = { pts, cum, total: Math.max(1, total) };
+    pathMetaCache[key] = meta;
+    return meta;
+  }
+
+  function sampleRoadPosition(idA, idB, t) {
+    const clampedT = Math.max(0, Math.min(1, t));
+    const forward = idA < idB;
+    const meta = getPathMeta(idA, idB);
+    const target = (forward ? clampedT : 1 - clampedT) * meta.total;
+    const pts = meta.pts;
+    const cum = meta.cum;
+    let idx = 0;
+    while (idx < cum.length - 2 && cum[idx + 1] < target) idx++;
+    const segLen = Math.max(0.0001, cum[idx + 1] - cum[idx]);
+    const localT = (target - cum[idx]) / segLen;
+    const p0 = pts[idx];
+    const p1 = pts[idx + 1];
+    const x = p0[0] + (p1[0] - p0[0]) * localT;
+    const y = p0[1] + (p1[1] - p0[1]) * localT;
+    const rawAng = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+    const angle = forward ? rawAng : rawAng + Math.PI;
+    return { x, y, angle, total: meta.total };
+  }
+
+  function roadLengthPx(idA, idB) {
+    return getPathMeta(idA, idB).total;
+  }
 
   // Game state
   let mode = "challenge"; // "challenge" | "sandbox"
@@ -1197,11 +1260,12 @@
       unlockWave: raw.unlockWave,
       demandBase: raw.demandBase,
       isExternal: Boolean(raw.isExternal),
+      isTerminal: Boolean(raw.isExternal), // Kuningan nodes start as Halte/Stop; Cirebon & Majalengka start as Terminal AKDP!
       unlocked: raw.unlockWave === 0,
       unlockAnim: raw.unlockWave === 0 ? 1 : 0,
       passengers: [], // { destCat, spawnedAt, visited: [] }
-      capacity: raw.isExternal ? 8 : 6,
-      level: 1,
+      capacity: raw.isExternal ? 14 : 5,
+      level: raw.isExternal ? 3 : 1,
       overloadTimer: 0,
       maxOverload: 13.5,
     }));
@@ -1816,10 +1880,9 @@
           }
         }
 
-        const segLen = Math.max(18, distPx(fromNode, toNode));
+        const segLen = Math.max(18, roadLengthPx(fromNode.id, toNode.id));
         const spd = busSpeedPx(line, fromNode, toNode, bus);
         bus.t += (bus.dir * spd * step) / segLen;
-        bus.angle = Math.atan2(toNode.y - fromNode.y, toNode.x - fromNode.x) + (bus.dir < 0 ? Math.PI : 0);
 
         if (bus.t >= 1) {
           bus.t = 1;
@@ -1852,8 +1915,10 @@
 
         const fn = nodeById[sts[bus.segIdx]];
         const tn = nodeById[sts[(bus.segIdx + 1) % sts.length]];
-        bus.x = fn.x + (tn.x - fn.x) * bus.t;
-        bus.y = fn.y + (tn.y - fn.y) * bus.t;
+        const sampled = sampleRoadPosition(fn.id, tn.id, bus.t);
+        bus.x = sampled.x;
+        bus.y = sampled.y;
+        bus.angle = bus.dir > 0 ? sampled.angle : sampled.angle + Math.PI;
       }
     }
 
@@ -3919,6 +3984,15 @@
       showBanner("🚍 Gunakan tipe Jalur Luar Kota (buka lewat + Jalur Baru atau ✏️ Atur) untuk menghubungkan Cirebon & Majalengka!", true, 4.2);
       return;
     }
+    // Luar Kota routes strictly require Terminal status on BOTH endpoints!
+    if (line.routeType === "luar_kota") {
+      if ((fn && !fn.isTerminal) || (tn && !tn.isTerminal)) {
+        const need = fn && !fn.isTerminal ? fn : tn;
+        sfx.warn();
+        showBanner(`🏗️ Jalur Luar Kota wajib lewat TERMINAL! Klik ${need.short} → Upgrade jadi Terminal (Rp 110rb).`, true, 4.8);
+        return;
+      }
+    }
     const sts = line.stations;
     const isAddingNew = !sts.includes(fromId) || !sts.includes(toId);
     if (isAddingNew && sts.length >= maxStopsForLine(line) && sts.length >= 2) {
@@ -4052,20 +4126,20 @@
     ctx.scale(cam.zoom, cam.zoom);
     ctx.translate(-cam.x, -cam.y);
 
-    // 1. Pre-rendered illustrated Kuningan terrain map
-    if (baseMapCanvas) {
-      ctx.drawImage(baseMapCanvas, 0, 0, WORLD_W, WORLD_H);
-    }
-
-    // 2. Animated water shimmer on real Waduk Darma
-    drawWadukShimmer();
-
-    // 3. Optional real OSM roads layer
-    if (showRoads && roadsCanvas) {
-      ctx.save();
-      ctx.globalAlpha = 0.85;
-      ctx.drawImage(roadsCanvas, 0, 0, WORLD_W, WORLD_H);
-      ctx.restore();
+    // 1. Map Base Layer: Crisp Google-Maps-Style Vector Map OR Warm Illustrated Atlas!
+    if (mapStyle === "gmap") {
+      drawGoogleMapBase();
+    } else {
+      if (baseMapCanvas) {
+        ctx.drawImage(baseMapCanvas, 0, 0, WORLD_W, WORLD_H);
+      }
+      drawWadukShimmer();
+      if (showRoads && roadsCanvas) {
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.drawImage(roadsCanvas, 0, 0, WORLD_W, WORLD_H);
+        ctx.restore();
+      }
     }
 
     // 4. Regional event visual effects (Ciremai fog / Southern heavy rain / Roadwork warning)
@@ -4206,6 +4280,135 @@
     ctx.restore();
   }
 
+  function drawGoogleMapBase() {
+    // Crisp Google-Maps-inspired vector rendering (stays razor-sharp at up to 4.5x zoom!)
+    ctx.fillStyle = "#f1efe8";
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Subtle Kabupaten Kuningan admin area fill
+    ctx.save();
+    tracePoly(ctx, MAP.boundary);
+    ctx.fillStyle = "#f7f6f1";
+    ctx.fill();
+    ctx.clip();
+
+    // National Park / Forest zone around Gunung Ciremai (soft Google Maps park green)
+    const cg = ctx.createRadialGradient(MAP.ciremai.x + 25, MAP.ciremai.y + 10, 20, MAP.ciremai.x + 25, MAP.ciremai.y + 10, 220);
+    cg.addColorStop(0, "#b8e0b2");
+    cg.addColorStop(0.6, "#d2eccd");
+    cg.addColorStop(1, "rgba(210,236,205,0)");
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.arc(MAP.ciremai.x + 25, MAP.ciremai.y + 10, 220, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Southern hills soft park tint
+    for (const c of MAP.contours) {
+      if (c.kind === "hill") {
+        ctx.fillStyle = "rgba(196, 229, 189, 0.42)";
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, c.rx, c.ry, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Rivers (Sungai Cisanggarung & stream) in Google Maps water blue
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const rv of MAP.rivers) {
+      if (rv.length < 2) continue;
+      ctx.strokeStyle = "#8bc8f0";
+      ctx.lineWidth = 5.5;
+      drawSmoothCurve(ctx, rv);
+      ctx.stroke();
+      ctx.strokeStyle = "#a3d6f7";
+      ctx.lineWidth = 3.2;
+      drawSmoothCurve(ctx, rv);
+      ctx.stroke();
+    }
+
+    // Real Waduk Darma reservoir (851 real OSM points!)
+    if (MAP.wadukDarma && MAP.wadukDarma.length > 0) {
+      for (const ring of MAP.wadukDarma) {
+        tracePoly(ctx, ring);
+        ctx.fillStyle = "#9ad0f5";
+        ctx.fill();
+        ctx.strokeStyle = "#70b3e2";
+        ctx.lineWidth = 1.4 / Math.sqrt(Math.max(0.6, cam.zoom));
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Multi-tier crisp OSM vector roads (Google Maps hierarchy colors!)
+    if (showRoads && ROAD_DATA.roads && ROAD_DATA.roads.length > 0) {
+      const zScale = 1 / Math.pow(Math.max(0.7, cam.zoom), 0.48);
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // Pass 1: Tertiary roads (extra visible when zooming in, like Google Maps!)
+      const showTert = cam.zoom >= 0.72;
+      const tiers = [
+        { code: "r", show: showTert, casing: "#d7dce2", fill: "#ffffff", cw: 2.8, fw: 1.5 },
+        { code: "s", show: true, casing: "#cbd5e1", fill: "#ffffff", cw: 4.1, fw: 2.4 },
+        { code: "p", show: true, casing: "#e0bd5a", fill: "#fde699", cw: 5.4, fw: 3.3 },
+        { code: "t", show: true, casing: "#d19338", fill: "#f7c96a", cw: 6.8, fw: 4.3 },
+      ];
+
+      for (const tr of tiers) {
+        if (!tr.show) continue;
+        // Casing pass
+        ctx.strokeStyle = tr.casing;
+        ctx.lineWidth = tr.cw * zScale;
+        ctx.beginPath();
+        for (const r of ROAD_DATA.roads) {
+          if (r.h !== tr.code || r.pts.length < 2) continue;
+          ctx.moveTo(r.pts[0][0], r.pts[0][1]);
+          for (let i = 1; i < r.pts.length; i++) ctx.lineTo(r.pts[i][0], r.pts[i][1]);
+        }
+        ctx.stroke();
+        // Fill pass
+        ctx.strokeStyle = tr.fill;
+        ctx.lineWidth = tr.fw * zScale;
+        ctx.beginPath();
+        for (const r of ROAD_DATA.roads) {
+          if (r.h !== tr.code || r.pts.length < 2) continue;
+          ctx.moveTo(r.pts[0][0], r.pts[0][1]);
+          for (let i = 1; i < r.pts.length; i++) ctx.lineTo(r.pts[i][0], r.pts[i][1]);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Crisp Kabupaten Kuningan admin border
+    ctx.save();
+    tracePoly(ctx, MAP.boundary);
+    ctx.strokeStyle = "rgba(71, 85, 105, 0.72)";
+    ctx.lineWidth = 2.0 / Math.sqrt(Math.max(0.7, cam.zoom));
+    ctx.setLineDash([7, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Subtle Google-Maps-style geographic labels
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "700 10.5px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = "rgba(100, 116, 139, 0.72)";
+    for (const nb of MAP.neighbors) {
+      ctx.fillText(nb.label, Math.min(WORLD_W - 60, Math.max(60, nb.xy[0])), Math.min(WORLD_H - 25, Math.max(25, nb.xy[1])));
+    }
+    ctx.font = "700 10.5px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = "#166534";
+    ctx.fillText("▲ Gn. Ciremai (3.078 m)", Math.max(150, MAP.ciremai.x + 56), MAP.ciremai.y + 4);
+    ctx.font = "italic 600 9.5px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = "#0369a1";
+    ctx.fillText("Waduk Darma", 168, 668);
+    ctx.restore();
+  }
+
   function drawRouteLines() {
     // Track shared segments to gently offset parallel overlapping lines
     const segCounts = {};
@@ -4222,60 +4425,69 @@
       }
     }
 
+    const zoomInv = 1 / Math.pow(Math.max(0.75, cam.zoom), 0.35);
+
     for (const line of lines) {
       const sts = line.stations;
       if (sts.length < 2) continue;
       const isActive = line.id === selectedLineId;
       const loopMode = Boolean(line.isLoop && sts.length >= 3);
       const segs = loopMode ? sts.length : sts.length - 1;
+      const rt = ROUTE_TYPES[line.routeType] || ROUTE_TYPES.umum;
 
       ctx.save();
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
-      // Draw each segment with slight offset if shared
+      // Draw each segment hugging the REAL Google-Maps-style curving OSM road polyline!
       for (let i = 0; i < segs; i++) {
-        const na = nodeById[sts[i]];
-        const nb = nodeById[sts[(i + 1) % sts.length]];
-        const key = na.id < nb.id ? `${na.id}|${nb.id}` : `${nb.id}|${na.id}`;
+        const aId = sts[i];
+        const bId = sts[(i + 1) % sts.length];
+        const key = aId < bId ? `${aId}|${bId}` : `${bId}|${aId}`;
         const list = segCounts[key];
         const rank = list.indexOf(line.id);
-        const offset = (rank - (list.length - 1) / 2) * 7.5;
-        const dx = nb.x - na.x;
-        const dy = nb.y - na.y;
-        const len = Math.max(1, Math.hypot(dx, dy));
-        const nx = -dy / len;
-        const ny = dx / len;
-        const ax = na.x + nx * offset;
-        const ay = na.y + ny * offset;
-        const bx = nb.x + nx * offset;
-        const by = nb.y + ny * offset;
+        const offset = (rank - (list.length - 1) / 2) * 5.2 * zoomInv;
+        const pts = getRoadPath(aId, bId);
+        if (!pts || pts.length < 2) continue;
 
-        const rt = ROUTE_TYPES[line.routeType] || ROUTE_TYPES.umum;
-        const wOuter = rt.lineWidth + (isActive ? 4.8 : 3.8);
+        const traceOffsetPath = () => {
+          ctx.beginPath();
+          for (let p = 0; p < pts.length; p++) {
+            let nx = 0, ny = 0;
+            if (offset !== 0) {
+              const pPrev = pts[Math.max(0, p - 1)];
+              const pNext = pts[Math.min(pts.length - 1, p + 1)];
+              const dx = pNext[0] - pPrev[0];
+              const dy = pNext[1] - pPrev[1];
+              const len = Math.max(0.001, Math.hypot(dx, dy));
+              nx = -dy / len;
+              ny = dx / len;
+            }
+            const x = pts[p][0] + nx * offset;
+            const y = pts[p][1] + ny * offset;
+            if (p === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+        };
 
-        // Outer casing (gold-cream tint for Luar Kota AKDP!)
+        // Outer casing (gold-cream highlight for Luar Kota AKDP!)
         ctx.strokeStyle =
           line.routeType === "luar_kota"
-            ? "rgba(253, 224, 71, 0.92)"
+            ? "rgba(253, 224, 71, 0.95)"
             : isActive
             ? "rgba(255, 255, 255, 0.96)"
-            : "rgba(255, 252, 245, 0.8)";
-        ctx.lineWidth = wOuter;
+            : "rgba(255, 255, 255, 0.82)";
+        ctx.lineWidth = (rt.lineWidth + (isActive ? 4.4 : 3.2)) * zoomInv;
         ctx.setLineDash([]);
-        ctx.beginPath();
-        ctx.moveTo(ax, ay);
-        ctx.lineTo(bx, by);
+        traceOffsetPath();
         ctx.stroke();
 
-        // Color line (dashed for Angkutan Desa, solid for Angkutan Umum, thick for Luar Kota!)
+        // Main route color
         ctx.strokeStyle = line.color;
-        ctx.globalAlpha = isActive ? 1 : 0.84;
-        ctx.lineWidth = isActive ? rt.lineWidth + 0.6 : rt.lineWidth - 0.5;
+        ctx.globalAlpha = isActive ? 1 : 0.86;
+        ctx.lineWidth = (isActive ? rt.lineWidth + 0.5 : rt.lineWidth - 0.5) * zoomInv;
         ctx.setLineDash(rt.dash || []);
-        ctx.beginPath();
-        ctx.moveTo(ax, ay);
-        ctx.lineTo(bx, by);
+        traceOffsetPath();
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.globalAlpha = 1;
@@ -4287,7 +4499,7 @@
           const en = nodeById[endId];
           ctx.fillStyle = line.color;
           ctx.beginPath();
-          ctx.arc(en.x, en.y, isActive ? 19 : 16, 0, Math.PI * 2);
+          ctx.arc(en.x, en.y, (isActive ? 18 : 15) * zoomInv, 0, Math.PI * 2);
           ctx.globalAlpha = isActive ? 0.22 : 0.14;
           ctx.fill();
           ctx.globalAlpha = 1;
@@ -4308,27 +4520,45 @@
 
     ctx.save();
     ctx.strokeStyle = line.color;
-    ctx.lineWidth = 6;
-    ctx.setLineDash([10, 8]);
+    ctx.lineWidth = 5.5 / Math.pow(Math.max(0.75, cam.zoom), 0.35);
+    ctx.setLineDash([10, 7]);
     ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(fromN.x, fromN.y);
-    ctx.lineTo(tx, ty);
-    ctx.stroke();
+    ctx.lineJoin = "round";
+
+    let km = "0.0";
+    let mx = (fromN.x + tx) / 2;
+    let my = (fromN.y + ty) / 2 - 14;
+    if (target) {
+      // Live snap preview to exact REAL shortest main-road path (just like Google Maps!)
+      const pts = getRoadPath(fromN.id, target.id);
+      if (pts && pts.length >= 2) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.stroke();
+        const mid = pts[Math.floor(pts.length / 2)];
+        mx = mid[0];
+        my = mid[1] - 14;
+        km = (roadLengthPx(fromN.id, target.id) * KM_PER_PX).toFixed(1);
+      }
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(fromN.x, fromN.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      km = (Math.hypot(tx - fromN.x, ty - fromN.y) * KM_PER_PX).toFixed(1);
+    }
     ctx.setLineDash([]);
 
-    // Distance pill (real Kuningan km!)
-    const km = (Math.hypot(tx - fromN.x, ty - fromN.y) * KM_PER_PX).toFixed(1);
-    const mx = (fromN.x + tx) / 2;
-    const my = (fromN.y + ty) / 2 - 14;
-    ctx.fillStyle = "rgba(36, 49, 41, 0.9)";
+    // Distance pill (real road km!)
+    ctx.fillStyle = "rgba(36, 49, 41, 0.92)";
     ctx.beginPath();
-    ctx.roundRect(mx - 28, my - 11, 56, 20, 6);
+    ctx.roundRect(mx - 34, my - 11, 68, 20, 6);
     ctx.fill();
     ctx.fillStyle = "#fffcf5";
     ctx.font = "700 10.5px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`${km} km`, mx, my + 3);
+    ctx.fillText(target ? `🛣 ${km} km` : `${km} km`, mx, my + 3);
     ctx.restore();
   }
 
@@ -4470,23 +4700,40 @@
       // Drop shadow
       ctx.fillStyle = "rgba(22, 34, 26, 0.25)";
       ctx.beginPath();
-      ctx.arc(0, 2.5, baseR + 2.5, 0, Math.PI * 2);
+      if (n.isTerminal) {
+        ctx.roundRect(-baseR - 3, -baseR - 0.5, (baseR + 3) * 2, (baseR + 3) * 2, 7);
+      } else {
+        ctx.arc(0, 2.5, baseR + 1.5, 0, Math.PI * 2);
+      }
       ctx.fill();
 
-      // White station base disc
-      ctx.fillStyle = "#fffcf5";
-      ctx.strokeStyle = isInspected ? "#0f766e" : isHover ? "#243129" : "#243129";
-      ctx.lineWidth = isInspected || isHover ? 3.5 : 2.6;
+      // Base shape: Rounded square for TERMINAL, compact circle for HALTE/STOP!
+      ctx.fillStyle = n.isTerminal ? "#fffdf6" : "#fffcf5";
+      ctx.strokeStyle = isInspected ? "#0f766e" : n.isTerminal ? "#312e81" : "#243129";
+      ctx.lineWidth = isInspected || isHover ? 3.5 : n.isTerminal ? 3.0 : 2.3;
       ctx.beginPath();
-      ctx.arc(0, 0, baseR + 1.5, 0, Math.PI * 2);
+      if (n.isTerminal) {
+        ctx.roundRect(-baseR - 2.5, -baseR - 2.5, (baseR + 2.5) * 2, (baseR + 2.5) * 2, 7);
+      } else {
+        ctx.arc(0, 0, baseR + 0.5, 0, Math.PI * 2);
+      }
       ctx.fill();
       ctx.stroke();
 
       // Category shape glyph inside node
-      drawCategoryShape(ctx, 0, 0, baseR * 0.56, info.shape, info.color);
+      drawCategoryShape(ctx, 0, 0, baseR * 0.54, info.shape, info.color);
 
-      // Tiny level badge (Lv.2+)
-      if (n.level > 1) {
+      // Badge distinguishing TERMINAL ("T") vs HALTE ("H") & level!
+      if (n.isTerminal) {
+        ctx.fillStyle = "#4338ca";
+        ctx.beginPath();
+        ctx.roundRect(-baseR - 4, -baseR - 8, 16, 12, 4);
+        ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.font = "900 8px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("T" + n.level, -baseR + 4, -baseR + 1);
+      } else if (n.level > 1) {
         ctx.fillStyle = "#0f766e";
         ctx.beginPath();
         ctx.arc(baseR - 1, -baseR + 1, 6.2, 0, Math.PI * 2);
@@ -4494,7 +4741,7 @@
         ctx.fillStyle = "#fff";
         ctx.font = "800 8.5px 'Segoe UI', system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(String(n.level), baseR - 1, -baseR + 4);
+        ctx.fillText("H" + n.level, baseR - 1, -baseR + 4);
       }
 
       // Waiting passenger tokens neatly arranged above-right of station
@@ -4835,15 +5082,39 @@
       scStory.textContent = NODE_STORIES[n.id] || `Warga ${n.short} menantikan pelayanan ANGKU.`;
     }
     scWait.textContent = `Menunggu: ${n.passengers.length}/${n.capacity}`;
-    scLvl.textContent = `Terminal Lv.${n.level}`;
+    scLvl.textContent = n.isTerminal ? `Terminal Lv.${n.level}` : `Halte Lv.${n.level}`;
 
-    const upCost = 70 + (n.level - 1) * 65;
-    if (n.level >= 3) {
-      scUpgradeBtn.textContent = "Terminal Maksimal";
+    if (n.isExternal) {
+      scUpgradeBtn.textContent = "Terminal AKDP Pusat";
       scUpgradeBtn.disabled = true;
+      if (scTerminalBtn) scTerminalBtn.classList.add("hidden");
+      return;
+    }
+
+    if (!n.isTerminal) {
+      const hCost = n.level === 1 ? 45 : 75;
+      if (n.level >= 3) {
+        scUpgradeBtn.textContent = "Halte Maksimal (Lv.3)";
+        scUpgradeBtn.disabled = true;
+      } else {
+        scUpgradeBtn.textContent = `Upgrade Halte Lv.${n.level + 1} (+2 cap • ${fmtMoney(hCost)})`;
+        scUpgradeBtn.disabled = viewingFinalState || !running || money < hCost;
+      }
+      if (scTerminalBtn) {
+        scTerminalBtn.classList.remove("hidden");
+        scTerminalBtn.textContent = `🏗️ Upgrade jadi Terminal (Rp 110rb)`;
+        scTerminalBtn.disabled = viewingFinalState || !running || money < 110;
+      }
     } else {
-      scUpgradeBtn.textContent = mode === "sandbox" ? "Perluas Terminal (Gratis)" : `Perluas Terminal (+2 Kapasitas • ${fmtMoney(upCost)})`;
-      scUpgradeBtn.disabled = viewingFinalState || !running || (mode === "challenge" && money < upCost);
+      const tCost = n.level === 1 ? 120 : 175;
+      if (n.level >= 3) {
+        scUpgradeBtn.textContent = "Terminal Tipe A (Maks)";
+        scUpgradeBtn.disabled = true;
+      } else {
+        scUpgradeBtn.textContent = `Upgrade Terminal Lv.${n.level + 1} (+3 cap • ${fmtMoney(tCost)})`;
+        scUpgradeBtn.disabled = viewingFinalState || !running || money < tCost;
+      }
+      if (scTerminalBtn) scTerminalBtn.classList.add("hidden");
     }
   }
 
@@ -4968,7 +5239,7 @@
       e.preventDefault();
       const before = screenToWorld(e.clientX, e.clientY);
       const factor = e.deltaY < 0 ? 1.12 : 0.89;
-      cam.zoom = Math.max(0.5, Math.min(2.2, cam.zoom * factor));
+      cam.zoom = Math.max(0.45, Math.min(4.5, cam.zoom * factor));
       const after = screenToWorld(e.clientX, e.clientY);
       cam.x += before.x - after.x;
       cam.y += before.y - after.y;
@@ -5156,6 +5427,15 @@
     setSpeedButtons();
   });
 
+  if (btnMapStyle) {
+    btnMapStyle.addEventListener("click", () => {
+      mapStyle = mapStyle === "gmap" ? "atlas" : "gmap";
+      btnMapStyle.textContent = mapStyle === "gmap" ? "🗺️ GMap" : "📜 Atlas";
+      btnMapStyle.classList.toggle("active", mapStyle === "gmap");
+      sfx.click();
+    });
+  }
+
   btnRoads.classList.add("active");
   btnRoads.addEventListener("click", () => {
     showRoads = !showRoads;
@@ -5177,12 +5457,12 @@
   });
 
   btnZoomIn.addEventListener("click", () => {
-    cam.zoom = Math.min(2.2, cam.zoom * 1.18);
+    cam.zoom = Math.min(4.5, cam.zoom * 1.25);
     if (inspectedNodeId) refreshStationCard(nodeById[inspectedNodeId]);
   });
 
   btnZoomOut.addEventListener("click", () => {
-    cam.zoom = Math.max(0.5, cam.zoom / 1.18);
+    cam.zoom = Math.max(0.45, cam.zoom / 1.25);
     if (inspectedNodeId) refreshStationCard(nodeById[inspectedNodeId]);
   });
 
@@ -5316,18 +5596,51 @@
   scUpgradeBtn.addEventListener("click", () => {
     if (!inspectedNodeId || !running || viewingFinalState) return;
     const n = nodeById[inspectedNodeId];
-    if (!n || n.level >= 3) return;
-    const upCost = 70 + (n.level - 1) * 65;
-    if (mode === "challenge" && money < upCost) return;
-    if (mode === "challenge") deductCash(upCost, `Perluas Terminal ${n.short}`, true);
-    n.level += 1;
-    n.capacity += 2;
-    n.overloadTimer = 0;
-    spawnPulse(n.x, n.y, "#0f766e");
-    spawnFloatText(n.x, n.y - 26, `Terminal Lv.${n.level}!`, "#0f766e");
-    sfx.upgrade();
-    updateUI();
+    if (!n || n.isExternal || n.level >= 3) return;
+    if (!n.isTerminal) {
+      const hCost = n.level === 1 ? 45 : 75;
+      if (money < hCost) return;
+      deductCash(hCost, `Upgrade Halte ${n.short}`, true);
+      n.level += 1;
+      n.capacity += 2;
+      n.overloadTimer = 0;
+      spawnPulse(n.x, n.y, "#0f766e");
+      spawnFloatText(n.x, n.y - 26, `Halte Lv.${n.level}!`, "#0f766e");
+      sfx.upgrade();
+      updateUI();
+    } else {
+      const tCost = n.level === 1 ? 120 : 175;
+      if (money < tCost) return;
+      deductCash(tCost, `Upgrade Terminal ${n.short}`, true);
+      n.level += 1;
+      n.capacity += 3;
+      n.overloadTimer = 0;
+      spawnPulse(n.x, n.y, "#4338ca");
+      spawnFloatText(n.x, n.y - 26, `Terminal Lv.${n.level}!`, "#4338ca");
+      sfx.upgrade();
+      updateUI();
+    }
   });
+
+  if (scTerminalBtn) {
+    scTerminalBtn.addEventListener("click", () => {
+      if (!inspectedNodeId || !running || viewingFinalState) return;
+      const n = nodeById[inspectedNodeId];
+      if (!n || n.isExternal || n.isTerminal) return;
+      const termCost = 110;
+      if (money < termCost) return;
+      deductCash(termCost, `Pembangunan Terminal ${n.short}`, true);
+      n.isTerminal = true;
+      n.level = 1;
+      n.capacity = Math.max(12, n.capacity + 5);
+      n.overloadTimer = 0;
+      spawnPulse(n.x, n.y, "#4338ca");
+      spawnFloatText(n.x, n.y - 28, `🏗️ Terminal ${n.short}!`, "#4338ca");
+      showBanner(`🏗️ ${n.name} resmi naik kelas menjadi TERMINAL! Kini bisa terhubung ke Jalur Luar Kota (Cirebon & Majalengka)!`, false, 4.8);
+      sfx.unlockStation();
+      updateUI();
+    });
+  }
 
   // Main animation loop
   let lastFrame = performance.now();
