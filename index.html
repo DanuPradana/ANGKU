@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jalur Kuningan — Game Strategi Transit & Wisata</title>
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <title>ANGKU — Angkutan Kuningan | Game Strategi Transit</title>
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -54,7 +54,7 @@
       </div>
 
       <div class="top-controls">
-        <button class="icon-btn dishub-btn" id="btn-dishub" title="Meja Dishub: Misi, Aspirasi, Keluhan, Inspektorat & Request Bupati">
+        <button class="icon-btn dishub-btn" id="btn-dishub" title="Meja Tugas ANGKU: Misi, Aspirasi, Keluhan, Inspektorat & Request Bupati">
           🏛️ Misi <span class="badge-count hidden" id="dishub-badge">0</span>
         </button>
         <button class="icon-btn" id="btn-bank" title="Bank Daerah & Pinjaman">🏦 Bank</button>
@@ -165,9 +165,9 @@
       <div class="hero-art">
         <img src="assets/hero_kuningan.jpg" alt="Ilustrasi Kabupaten Kuningan" id="hero-img" onerror="this.style.display='none'" />
         <div class="hero-title-wrap">
-          <span class="hero-eyebrow">Dinas Transportasi Umum • Kab. Kuningan</span>
-          <h1>Jalur Kuningan</h1>
-          <p>Bertindak sebagai Kepala Dishub Kuningan: tata jalur wisata & lingkar kota, penuhi Request Bupati, lolos audit Inspektorat, dan tangani keluhan warga!</p>
+          <span class="hero-eyebrow">BUMD Pemerintah Daerah • Kab. Kuningan</span>
+          <h1>ANGKU</h1>
+          <p>Angkutan Kuningan — Kamu ditunjuk Bupati sebagai <strong>CEO ANGKU</strong>: tata jalur desa, umum & luar kota, penuhi Request Bupati, lolos audit Inspektorat, dan tangani keluhan warga!</p>
         </div>
       </div>
       <div class="modal-body">
@@ -187,7 +187,7 @@
             Angkutan Desa (Rp 8rb), Angkutan Umum (Rp 12rb), & Luar Kota ke Cirebon/Majalengka (Rp 24rb)!
           </div>
           <div class="feature-item">
-            <strong>📉 Tantangan Dishub</strong>
+            <strong>📉 Tantangan Operasional</strong>
             Biaya harian, ekonomi lemah, ojol online, kondisi armada, & pinjaman jatuh tempo.
           </div>
           <div class="feature-item">
@@ -307,7 +307,7 @@
       <div class="milestone-head" style="background: linear-gradient(135deg, #1e3a2f, #0f766e);">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
           <div>
-            <h2>🏛️ Dinas Transportasi Umum Kuningan</h2>
+            <h2>🏛️ Meja Tugas ANGKU & Dishub Kuningan</h2>
             <p>Kelola Request Bupati, Inspeksi Inspektorat, Aspirasi & Keluhan Masyarakat.</p>
           </div>
           <button class="sc-close" id="btn-close-dishub" style="color:#fffcf5;font-size:22px;">×</button>
@@ -386,23 +386,41 @@
     </div>
   </div>
 
-  <!-- Game Over Overlay -->
+  <!-- Game Over Overlay: Official Bupati Evaluation Report -->
   <div id="gameover-overlay" class="overlay hidden">
-    <div class="modal-card" style="max-width: 640px;">
-      <div class="milestone-head" style="background: linear-gradient(135deg, #7f1d1d, #b91c1c);">
-        <h2>Operasional Terhenti — Laporan Evaluasi</h2>
-        <p id="gameover-reason">Salah satu terminal mengalami antrean terlalu panjang.</p>
+    <div class="modal-card bupati-report-modal" style="max-width: 700px;">
+      <div class="bupati-letterhead">
+        <div class="bl-seal">🏛️</div>
+        <div class="bl-titles">
+          <div class="bl-gov">Pemerintah Kabupaten Kuningan</div>
+          <div class="bl-office">Sekretariat Daerah • Pendopo Bupati Kuningan</div>
+          <h2>Laporan Evaluasi & Review Resmi Kinerja CEO ANGKU</h2>
+          <div class="bl-docno" id="go-doc-no">No. 551/EVAL-ANGKU/H1 • Status Akhir</div>
+        </div>
       </div>
-      <div class="modal-body" style="max-height:72vh;overflow-y:auto;">
+      <div class="modal-body bupati-report-body" style="max-height:74vh;overflow-y:auto;">
+        <div class="go-status-strip">
+          <span class="go-status-lbl">Alasan Berakhir</span>
+          <span id="gameover-reason">Salah satu terminal mengalami antrean terlalu panjang.</span>
+        </div>
+
         <div class="bupati-review" id="go-bupati-review">
+          <div class="br-stamp" id="go-bupati-stamp">CUKUP</div>
           <div class="br-head">
             <span class="br-badge">🏛️ Review Resmi Bupati Kuningan</span>
-            <span class="br-stars" id="go-bupati-stars">⭐⭐⭐</span>
+            <span class="br-stars" id="go-bupati-stars">⭐⭐⭐☆☆</span>
           </div>
+          <div class="br-meta" id="go-bupati-meta">Kepada Yth. CEO ANGKU • Masa Tugas: Hari 1</div>
           <div class="br-title" id="go-bupati-title">Evaluasi Kinerja CEO ANGKU</div>
           <p class="br-comment" id="go-bupati-comment">-</p>
+          <div class="br-sign">
+            <span>Ditetapkan di Kuningan, Hari <b id="go-sign-day">1</b></span>
+            <strong>Bupati Kabupaten Kuningan</strong>
+          </div>
         </div>
-        <div class="summary-stats" style="grid-template-columns: repeat(5, 1fr);">
+
+        <div class="bank-section-title">📊 Ringkasan Capaian Utama</div>
+        <div class="summary-stats" style="grid-template-columns: repeat(5, 1fr); margin-top:6px;">
           <div class="summary-box">
             <div class="num" id="go-score">0</div>
             <div class="lbl">Terlayani</div>
@@ -425,6 +443,12 @@
           </div>
         </div>
 
+        <div class="bank-section-title">📑 Rincian Operasional & Keuangan ANGKU</div>
+        <div class="report-detail-grid" id="go-detail-grid"></div>
+
+        <div class="bank-section-title" style="margin-top:12px;">📌 Catatan Evaluasi Kinerja (Kelebihan & Kekurangan)</div>
+        <div class="report-notes-list" id="go-notes-list"></div>
+
         <div class="resume-section">
           <div class="bank-section-title">📋 Resume Masalah & Rekomendasi Penyelesaian</div>
           <div class="resume-list" id="go-resume-list"></div>
@@ -437,18 +461,19 @@
 
         <div class="db-save-status" id="db-save-status">Menyimpan hasil permainan...</div>
 
-        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+        <div class="report-actions" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
           <button class="secondary-cta" id="btn-view-final">👁️ Kondisi Terakhir</button>
+          <button class="secondary-cta" id="btn-print-report" title="Cetak atau simpan laporan evaluasi sebagai PDF">🖨️ Cetak / PDF</button>
           <button class="primary-cta" id="btn-play-again" style="flex:1;min-width:140px;">Main Lagi</button>
         </div>
       </div>
     </div>
   </div>
 
-  <script src="data/kuningan_map_data.js?v=9"></script>
-  <script src="data/kuningan_road_graph.js?v=9"></script>
-  <script src="js/audio.js?v=9"></script>
-  <script src="js/vehicle3d.js?v=9"></script>
-  <script src="js/game.js?v=9"></script>
+  <script src="data/kuningan_map_data.js?v=10"></script>
+  <script src="data/kuningan_road_graph.js?v=10"></script>
+  <script src="js/audio.js?v=10"></script>
+  <script src="js/vehicle3d.js?v=10"></script>
+  <script src="js/game.js?v=10"></script>
 </body>
 </html>

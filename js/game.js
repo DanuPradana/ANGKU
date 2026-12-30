@@ -1,4 +1,4 @@
-// Jalur Kuningan — Strategy & Transit Management on Real Kabupaten Kuningan Map
+// ANGKU (Angkutan Kuningan) — Strategy & Transit Management on Real Kabupaten Kuningan Map
 (function () {
   "use strict";
 
@@ -688,8 +688,10 @@
   let lastGameOverReason = "";
   let incidentLog = []; // { day, icon, title, kind }
   let issueCounts = {}; // aggregated issue type counts for resume
-  let missions = []; // Dishub: Request Bupati, Inspeksi Inspektorat, Aspirasi Masyarakat, Keluhan Masyarakat
+  let missions = []; // ANGKU / Dishub: Request Bupati, Inspeksi Inspektorat, Aspirasi Masyarakat, Keluhan Masyarakat
   let missionSeq = 1;
+  let missionsCompletedCount = 0;
+  let missionsFailedCount = 0;
   let unlockedWavesSet = new Set();
   let bannerTimer = 0;
   let shakeTime = 0;
@@ -1231,6 +1233,8 @@
     if (storyIntroOverlay) storyIntroOverlay.classList.add("hidden");
     missions = [];
     missionSeq = 1;
+    missionsCompletedCount = 0;
+    missionsFailedCount = 0;
     busSeq = 1;
     unlockedWavesSet = new Set();
     loanOverlay.classList.add("hidden");
@@ -1324,7 +1328,7 @@
       lines[1].stations = ["cicerem", "mandirancan", "sangkanhurip", "alun", "garawangi"];
       spawnBusOnLine(lines[1], 1);
     } else {
-      // Seed initial Kepala Dishub assignments immediately on Hari 1!
+      // Seed initial CEO ANGKU assignments immediately on Hari 1!
       addMission({
         kind: "bupati",
         title: "Request Bupati: Sambungkan Garawangi",
@@ -2585,7 +2589,7 @@
   function adjustSatisfaction(delta) {
     satisfaction = Math.max(0, Math.min(100, Math.round(satisfaction + delta)));
     if (mode === "challenge" && satisfaction <= 0) {
-      triggerGameOver("Indeks kepuasan masyarakat anjlok hingga 0% — Kepala Dishub diberhentikan!");
+      triggerGameOver("Indeks kepuasan masyarakat anjlok hingga 0% — CEO ANGKU diberhentikan!");
     }
   }
 
@@ -2685,6 +2689,7 @@
     const pName = currentPlayer.name || "CEO";
     const react = MISSION_REACTIONS[m.kind] || MISSION_REACTIONS.aspirasi;
     if (success) {
+      missionsCompletedCount += 1;
       if (m.rewardMoney) addCash(m.rewardMoney);
       if (m.rewardSat) adjustSatisfaction(m.rewardSat);
       if (m.rewardLife && lives < maxLives) lives += 1;
@@ -2692,6 +2697,7 @@
       const rewardStr = `${m.rewardMoney ? `+${fmtMoney(m.rewardMoney)}` : ""} ${m.rewardSat ? `+${m.rewardSat}% Kepuasan` : ""}`.trim();
       showBanner(`${react.ok(pName)}${rewardStr ? ` (${rewardStr})` : ""}`, false, 5.6);
     } else {
+      missionsFailedCount += 1;
       if (m.penaltyMoney) deductCash(m.penaltyMoney, `Sanksi ${m.title}`, true);
       if (m.penaltySat) adjustSatisfaction(-m.penaltySat);
       if (m.penaltyLife && mode === "challenge") {
@@ -3509,46 +3515,81 @@
     const nm = currentPlayer.name || "CEO ANGKU";
     const rLow = (reason || "").toLowerCase();
     let stars = 1;
+    let stamp = "PERLU EVALUASI";
+    let stampCls = "warn";
     let title = "Evaluasi Berat — Perlu Pembenahan";
     let comment = "";
 
     if (rLow.includes("pinjaman") || rLow.includes("penagihan")) {
       stars = Math.max(1, day >= 5 ? 2 : 1);
+      stamp = "GAGAL BAYAR";
+      stampCls = "crit";
       title = "Evaluasi Keuangan Daerah — Gagal Bayar";
       comment = `"Saya kecewa, ${nm}. Pengelolaan kas ANGKU mengalami gagal bayar saat jatuh tempo. Pemerintah Daerah harus mengambil alih sementara untuk menyelamatkan anggaran. Pelajari kembali manajemen armada & pinjaman!"`;
     } else if (rLow.includes("kepuasan")) {
       stars = 1;
+      stamp = "DIBERHENTIKAN";
+      stampCls = "crit";
       title = "Krisis Kepercayaan Publik";
-      comment = `"${nm}, indeks kepuasan masyarakat jatuh ke titik terendah. Warga kembali meragukan layanan pemerintah. Dengarkan aspirasi & keluhan warga lebih cepat pada kesempatan berikutnya."`;
+      comment = `"${nm}, indeks kepuasan masyarakat jatuh ke titik terendah. Warga kembali meragukan layanan ANGKU. Dengarkan aspirasi & keluhan warga lebih cepat pada kesempatan berikutnya."`;
     } else if (score >= 90 || day >= 8) {
       stars = 5;
+      stamp = "SANGAT BAIK";
+      stampCls = "great";
       title = "CEO Teladan Kabupaten Kuningan!";
-      comment = `"Luar biasa, ${nm}! Di bawah kepemimpinanmu, ANGKU berhasil melayani ${score} perjalanan selama ${day} hari dengan kepuasan ${satisfaction}%. Transisi dari swasta ke Pemda terbukti sukses besar — terima kasih!"`;
+      comment = `"Luar biasa, ${nm}! Di bawah kepemimpinanmu, ANGKU berhasil melayani ${score} perjalanan selama ${day} hari dengan kepuasan ${satisfaction}%. Transisi dari swasta ke Pemda terbukti sukses besar — terima kasih atas dedikasimu!"`;
     } else if (score >= 50 || day >= 5) {
       stars = 4;
+      stamp = "BAIK";
+      stampCls = "good";
       title = "Kinerja Sangat Baik";
-      comment = `"Kerja hebat, ${nm}! Warga mulai bangga menggunakan ANGKU. Dengan ${score} penumpang terlayani hingga Hari ${day}, ini fondasi yang kuat meski masih ada beberapa kendala yang perlu dirapikan."`;
+      comment = `"Kerja hebat, ${nm}! Warga mulai bangga menggunakan ANGKU. Dengan ${score} penumpang terlayani hingga Hari ${day}, ini fondasi yang kuat meski masih ada beberapa kendala operasional yang perlu dirapikan."`;
     } else if (score >= 25 || day >= 3) {
       stars = 3;
+      stamp = "CUKUP";
+      stampCls = "ok";
       title = "Cukup Baik — Perlu Evaluasi";
-      comment = `"Terima kasih atas usaha pertamamu, ${nm}. Layanan sudah mulai berjalan hingga Hari ${day}, namun masih perlu penataan rute & jadwal agar lebih efisien menghadapi ojol dan dinamika ekonomi."`;
+      comment = `"Terima kasih atas usaha pertamamu, ${nm}. Layanan ANGKU sudah berjalan hingga Hari ${day}, namun masih perlu penataan rute & jadwal agar lebih efisien menghadapi ojol dan dinamika ekonomi daerah."`;
     } else {
       stars = 2;
+      stamp = "PERLU EVALUASI";
+      stampCls = "warn";
       title = "Masa Percobaan Belum Optimal";
-      comment = `"Awal yang cukup menantang, ${nm}. Mengambil alih angkutan dari swasta memang tidak mudah — manfaatkan rute lingkar (Loop), jaga kondisi armada, dan kendalikan biaya harian agar ANGKU bertahan lebih lama!"`;
+      comment = `"Awal yang cukup menantang, ${nm}. Mengambil alih angkutan dari swasta memang tidak mudah — manfaatkan rute berputar (Loop), jaga kondisi armada, dan kendalikan biaya harian agar ANGKU bertahan lebih lama!"`;
     }
 
-    return { stars: "⭐".repeat(stars) + "☆".repeat(5 - stars), title, comment };
+    return {
+      stars: "⭐".repeat(stars) + "☆".repeat(5 - stars),
+      stamp,
+      stampCls,
+      title,
+      comment,
+    };
   }
 
   function renderGameOverResume(reason) {
     const rev = computeBupatiReview(reason);
+    const nm = currentPlayer.name || "CEO ANGKU";
+    const docNo = document.getElementById("go-doc-no");
+    if (docNo) {
+      const code = String(100 + ((score * 7 + day * 13) % 899));
+      docNo.textContent = `No. 551/${code}/EVAL-ANGKU/H${day} • Laporan Akhir Masa Tugas`;
+    }
     const revStars = document.getElementById("go-bupati-stars");
     const revTitle = document.getElementById("go-bupati-title");
     const revComment = document.getElementById("go-bupati-comment");
+    const revStamp = document.getElementById("go-bupati-stamp");
+    const revMeta = document.getElementById("go-bupati-meta");
+    const signDay = document.getElementById("go-sign-day");
     if (revStars) revStars.textContent = rev.stars;
     if (revTitle) revTitle.textContent = rev.title;
     if (revComment) revComment.textContent = rev.comment;
+    if (revStamp) {
+      revStamp.textContent = rev.stamp;
+      revStamp.className = `br-stamp ${rev.stampCls}`;
+    }
+    if (revMeta) revMeta.textContent = `Kepada Yth. ${nm} (CEO ANGKU) • Masa Tugas: Hari 1 s.d. Hari ${day}`;
+    if (signDay) signDay.textContent = String(day);
 
     document.getElementById("gameover-reason").textContent = reason;
     document.getElementById("go-score").textContent = score;
@@ -3558,6 +3599,89 @@
     const goStolen = document.getElementById("go-stolen");
     if (goStolen) goStolen.textContent = stolenByRival;
     document.getElementById("go-best").textContent = bestScore;
+
+    // Aggregate operational & financial details for official report
+    const activeLines = lines.length;
+    const cAngdes = lines.filter((l) => l.routeType === "angdes").length;
+    const cUmum = lines.filter((l) => !l.routeType || l.routeType === "umum").length;
+    const cAkdp = lines.filter((l) => l.routeType === "luar_kota").length;
+    const loopCount = lines.filter((l) => l.isLoop && l.stations.length >= 3).length;
+    let totalBuses = 0;
+    let condSum = 0;
+    const connectedSet = new Set();
+    for (const l of lines) {
+      for (const sid of l.stations) connectedSet.add(sid);
+      for (const b of l.buses) {
+        totalBuses += 1;
+        condSum += typeof b.condition === "number" ? b.condition : 100;
+      }
+    }
+    const avgCond = totalBuses > 0 ? Math.round(condSum / totalBuses) : 0;
+    const unlockedCount = nodes.filter((n) => n.unlocked).length;
+    const terminalCount = nodes.filter((n) => n.unlocked && !n.isExternal && n.isTerminal).length;
+    const upgradedHalteCount = nodes.filter((n) => n.unlocked && !n.isExternal && !n.isTerminal && n.level >= 2).length;
+    const upkeepNow = calcDailyUpkeep();
+    const loanTxt = activeLoan
+      ? `${fmtMoney(activeLoan.amountDue)} (JT H${activeLoan.dueDay})`
+      : "Nihil / Lunas";
+
+    const detailGrid = document.getElementById("go-detail-grid");
+    if (detailGrid) {
+      detailGrid.innerHTML = `
+        <div class="rd-card">
+          <span class="rd-lbl">Jalur Aktif</span>
+          <strong>${activeLines} Jalur</strong>
+          <small>Desa: ${cAngdes} • Umum: ${cUmum} • Luar Kota: ${cAkdp}${loopCount ? ` • ${loopCount} Loop` : ""}</small>
+        </div>
+        <div class="rd-card">
+          <span class="rd-lbl">Armada & Kondisi</span>
+          <strong>${totalBuses} Unit • ${avgCond}%</strong>
+          <small>${avgCond >= 75 ? "Prima & terawat" : avgCond >= 50 ? "Perlu servis berkala" : "Banyak armada rawan mogok"}</small>
+        </div>
+        <div class="rd-card">
+          <span class="rd-lbl">Cakupan Wilayah</span>
+          <strong>${connectedSet.size}/${unlockedCount} Titik</strong>
+          <small>${terminalCount} Terminal • ${upgradedHalteCount} Halte Lv.2+ • Aspal Lv.${roadLevel}</small>
+        </div>
+        <div class="rd-card">
+          <span class="rd-lbl">Kas & Biaya Harian</span>
+          <strong>${fmtMoney(money)}</strong>
+          <small>Beban operasional: -${fmtMoney(upkeepNow)}/hari</small>
+        </div>
+        <div class="rd-card">
+          <span class="rd-lbl">Pinjaman Bank Daerah</span>
+          <strong style="color:${activeLoan ? "#b91c1c" : "#0f766e"};">${loanTxt}</strong>
+          <small>${activeLoan ? "Kewajiban belum terselesaikan" : "Tidak ada tunggakan aktif"}</small>
+        </div>
+        <div class="rd-card">
+          <span class="rd-lbl">Misi & Penugasan</span>
+          <strong>${missionsCompletedCount} Selesai • ${missionsFailedCount} Gagal</strong>
+          <small>${missions.length} tugas masih berjalan</small>
+        </div>
+      `;
+    }
+
+    // Auto-generated strengths & areas of concern notes
+    const notesEl = document.getElementById("go-notes-list");
+    if (notesEl) {
+      const notes = [];
+      if (score >= 40) notes.push({ t: "pos", txt: `Jaringan berhasil melayani ${score} perjalanan warga Kabupaten Kuningan.` });
+      if (cAkdp > 0) notes.push({ t: "pos", txt: `Berhasil membuka ${cAkdp} jalur Luar Kota (AKDP) ke Cirebon / Majalengka.` });
+      if (terminalCount > 0) notes.push({ t: "pos", txt: `${terminalCount} halte berhasil dinaikkan statusnya menjadi Terminal.` });
+      if (missionsCompletedCount > 0) notes.push({ t: "pos", txt: `Menyelesaikan ${missionsCompletedCount} penugasan (Bupati/Inspektorat/Warga).` });
+      if (!activeLoan && money > 0) notes.push({ t: "pos", txt: `Tidak meninggalkan tunggakan pinjaman di Bank Daerah (sisa kas ${fmtMoney(money)}).` });
+
+      if (stolenByRival >= 5) notes.push({ t: "neg", txt: `${stolenByRival} penumpang beralih ke pesaing transportasi online — perlu tambah armada atau aktifkan Promo.` });
+      if (missionsFailedCount > 0) notes.push({ t: "neg", txt: `${missionsFailedCount} misi/keluhan tidak tertangani tepat waktu dan menurunkan reputasi.` });
+      if (totalBuses > 0 && avgCond < 65) notes.push({ t: "neg", txt: `Rata-rata kondisi armada (${avgCond}%) rendah; lakukan servis berkala di menu Armada 3D.` });
+      if (connectedSet.size < unlockedCount) notes.push({ t: "neg", txt: `${unlockedCount - connectedSet.size} titik wilayah yang sudah terbuka belum terhubung trayek ANGKU.` });
+      if (notes.length === 0) notes.push({ t: "pos", txt: `Berhasil mengoperasikan jaringan awal ANGKU hingga Hari ${day}.` });
+
+      notesEl.innerHTML = notes
+        .slice(0, 6)
+        .map((n) => `<div class="rn-item ${n.t}">${n.t === "pos" ? "✅" : "⚠️"} ${n.txt}</div>`)
+        .join("");
+    }
 
     // Ensure fatal reason is tagged in issueCounts
     const rLow = reason.toLowerCase();
@@ -5653,6 +5777,13 @@
   });
 
   btnViewFinal.addEventListener("click", enterFinalStateReview);
+  const btnPrintReport = document.getElementById("btn-print-report");
+  if (btnPrintReport) {
+    btnPrintReport.addEventListener("click", () => {
+      sfx.click();
+      window.print();
+    });
+  }
   btnBackSummary.addEventListener("click", exitFinalStateReview);
   btnReviewRestart.addEventListener("click", () => {
     sfx.unlockStation();
