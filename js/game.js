@@ -589,7 +589,7 @@
   let roadsCanvas = null;
   let showRoads = true;
   let mapStyle = "gmap"; // "gmap" (crisp Google Maps vector style) | "atlas" (warm illustrated atlas)
-  const ROAD_DATA = window.KUNINGAN_ROADS || { roads: [], paths: {} };
+  const ROAD_DATA = window.KUNINGAN_ROADS || { roads: [], paths: {}, labels: [], pois: [] };
   const pathMetaCache = {};
 
   function getRoadPath(idA, idB) {
@@ -708,6 +708,7 @@
 
   // Input / interaction state
   let hoverNode = null;
+  let hoverPoi = null;
   let draggingRoute = null; // { lineId, fromNodeId, pointerWorldX, pointerWorldY, startScreenX, startScreenY, moved }
   let panning = null; // { startX, startY, camStartX, camStartY, moved }
   let pointerWorld = { x: WORLD_W / 2, y: WORLD_H / 2 };
@@ -4140,6 +4141,9 @@
         ctx.drawImage(roadsCanvas, 0, 0, WORLD_W, WORLD_H);
         ctx.restore();
       }
+      if (cam.zoom >= 1.45) {
+        drawMapPOIs(true);
+      }
     }
 
     // 4. Regional event visual effects (Ciremai fog / Southern heavy rain / Roadwork warning)
@@ -4221,6 +4225,11 @@
     drawFX();
 
     ctx.restore();
+
+    // 11. Screen-space POI hover tooltip (stays crisp at any zoom)
+    if (hoverPoi && !hoverNode && !draggingRoute && !panning) {
+      drawPoiTooltip(hoverPoi);
+    }
   }
 
   function drawRivals() {
@@ -4406,6 +4415,243 @@
     ctx.font = "italic 600 9.5px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = "#0369a1";
     ctx.fillText("Waduk Darma", 168, 668);
+    ctx.restore();
+
+    // Real street name labels & iconic Kabupaten Kuningan POIs (semantic zoom)
+    drawStreetLabels();
+    drawMapPOIs(false);
+  }
+
+  const POI_STYLE = {
+    tl: { bg: "#1f2937", fg: "#f8fafc", label: "Lampu Merah", lblZ: 2.35 },
+    gov: { bg: "#334155", fg: "#ffffff", label: "Perkantoran / Pemda", lblZ: 1.75 },
+    edu: { bg: "#2563eb", fg: "#ffffff", label: "Sekolah / Kampus", lblZ: 2.0 },
+    tour: { bg: "#0d9488", fg: "#ffffff", label: "Wisata & Ikonik", lblZ: 1.38 },
+    cafe: { bg: "#b45309", fg: "#ffffff", label: "Cafe & Kuliner", lblZ: 2.05 },
+    mkt: { bg: "#ea580c", fg: "#ffffff", label: "Pasar / Market", lblZ: 1.85 },
+    hosp: { bg: "#dc2626", fg: "#ffffff", label: "Rumah Sakit", lblZ: 1.75 },
+  };
+
+  function getPoiGlyph(c) {
+    if (c === "gov") return "🏛";
+    if (c === "edu") return "🎓";
+    if (c === "tour") return "★";
+    if (c === "cafe") return "☕";
+    if (c === "mkt") return "🛒";
+    return "";
+  }
+
+  function isNearActiveNode(x, y, padWorld) {
+    for (const n of nodes) {
+      if (!n.unlocked) continue;
+      if (Math.hypot(n.x - x, n.y - y) < padWorld) return true;
+    }
+    return false;
+  }
+
+  function drawStreetLabels() {
+    const labels = ROAD_DATA.labels;
+    if (!labels || labels.length === 0 || !showRoads || cam.zoom < 0.85) return;
+    const zScale = 1 / Math.pow(Math.max(0.85, cam.zoom), 0.58);
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    for (const s of labels) {
+      if (s.r >= 2 && cam.zoom < 1.35) continue;
+      const fs = (s.r === 0 ? 9.5 : s.r === 1 ? 8.5 : 7.5) * zScale;
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.a);
+      ctx.font = `${s.r <= 1 ? "700" : "600"} ${fs.toFixed(2)}px 'Segoe UI', system-ui, sans-serif`;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+      ctx.lineWidth = 3.2 * zScale;
+      ctx.strokeText(s.n, 0, 0);
+      ctx.fillStyle = s.r === 0 ? "#475569" : "#64748b";
+      ctx.fillText(s.n, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawMapPOIs(subtle) {
+    const pois = ROAD_DATA.pois;
+    if (!pois || pois.length === 0 || cam.zoom < 1.05) return;
+
+    const zScale = 1 / Math.pow(Math.max(0.95, cam.zoom), 0.56);
+    const rIcon = (subtle ? 5.2 : 6.4) * zScale;
+    const padNode = 19 * Math.max(0.55, zScale);
+    const placedIcons = [];
+    const placedLabels = [];
+    const minIconSep = 11.5 * zScale;
+
+    ctx.save();
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.lineJoin = "round";
+
+    for (const p of pois) {
+      if (cam.zoom < p.z) continue;
+      if (subtle && p.c !== "tour" && p.c !== "gov" && p.c !== "hosp") continue;
+      if (isNearActiveNode(p.x, p.y, padNode)) continue;
+
+      // Skip icons that pile tightly on top of each other at current zoom
+      let crowded = false;
+      for (let i = 0; i < placedIcons.length; i++) {
+        const q = placedIcons[i];
+        if (Math.abs(q[0] - p.x) < minIconSep && Math.abs(q[1] - p.y) < minIconSep) {
+          crowded = true;
+          break;
+        }
+      }
+      if (crowded && p.c !== "tour" && p.c !== "tl") continue;
+      placedIcons.push([p.x, p.y]);
+
+      const st = POI_STYLE[p.c] || POI_STYLE.gov;
+      const isHovered = hoverPoi === p;
+      const r = isHovered ? rIcon * 1.25 : rIcon;
+
+      if (p.c === "tl") {
+        // Miniature traffic light housing (crisp red/yellow/green dots)
+        const tw = r * 1.1;
+        const th = r * 2.15;
+        ctx.fillStyle = "#1f2937";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.1 * zScale;
+        ctx.beginPath();
+        ctx.roundRect(p.x - tw / 2, p.y - th / 2, tw, th, tw * 0.45);
+        ctx.fill();
+        ctx.stroke();
+        const dr = r * 0.24;
+        const colors = ["#ef4444", "#facc15", "#22c55e"];
+        for (let k = 0; k < 3; k++) {
+          ctx.fillStyle = colors[k];
+          ctx.beginPath();
+          ctx.arc(p.x, p.y + (k - 1) * th * 0.28, dr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Soft drop shadow + crisp circular pin
+        ctx.globalAlpha = subtle ? 0.78 : 0.96;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y + 1.0 * zScale, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = st.bg;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = (isHovered ? 2.0 : 1.35) * zScale;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        if (p.c === "hosp") {
+          // Razor-sharp geometric hospital cross
+          const arm = r * 0.56;
+          const thick = r * 0.26;
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(p.x - thick / 2, p.y - arm, thick, arm * 2);
+          ctx.fillRect(p.x - arm, p.y - thick / 2, arm * 2, thick);
+        } else {
+          ctx.font = `${Math.max(4.2, r * 1.15).toFixed(2)}px 'Segoe UI Emoji', 'Segoe UI', sans-serif`;
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#ffffff";
+          ctx.fillText(getPoiGlyph(p.c), p.x, p.y + 0.4 * zScale);
+          ctx.textAlign = "left";
+        }
+      }
+
+      // Draw semantic-zoom text labels beside POIs (with collision skip!)
+      const showLbl = !subtle && p.c !== "tl" && (isHovered || cam.zoom >= st.lblZ);
+      if (showLbl && !isHovered) {
+        const fs = (p.c === "tour" ? 8.2 : 7.3) * zScale;
+        ctx.font = `${p.c === "tour" ? "700" : "600"} ${fs.toFixed(2)}px 'Segoe UI', system-ui, sans-serif`;
+        const lx = p.x + r + 3.2 * zScale;
+        const ly = p.y;
+        const lw = Math.min(ctx.measureText(p.n).width, 130 * zScale);
+        const lh = fs * 1.35;
+        let overlaps = false;
+        for (let i = 0; i < placedLabels.length; i++) {
+          const b = placedLabels[i];
+          if (lx < b[2] && lx + lw > b[0] && ly - lh / 2 < b[3] && ly + lh / 2 > b[1]) {
+            overlaps = true;
+            break;
+          }
+        }
+        if (!overlaps) {
+          placedLabels.push([lx, ly - lh / 2, lx + lw, ly + lh / 2]);
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.94)";
+          ctx.lineWidth = 2.8 * zScale;
+          ctx.strokeText(p.n, lx, ly);
+          ctx.fillStyle = p.c === "tour" ? "#0f766e" : p.c === "hosp" ? "#b91c1c" : p.c === "edu" ? "#1d4ed8" : p.c === "cafe" ? "#92400e" : p.c === "mkt" ? "#c2410c" : "#334155";
+          ctx.fillText(p.n, lx, ly);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  function findPoiAtWorld(wx, wy) {
+    const pois = ROAD_DATA.pois;
+    if (!pois || pois.length === 0 || cam.zoom < 1.05) return null;
+    if (mapStyle === "atlas" && cam.zoom < 1.45) return null;
+    const hitR = 11 / Math.pow(Math.max(0.95, cam.zoom), 0.56);
+    const padNode = 19 * Math.max(0.55, 1 / Math.pow(Math.max(0.95, cam.zoom), 0.56));
+    let best = null;
+    let bestD = hitR;
+    for (const p of pois) {
+      if (cam.zoom < p.z) continue;
+      if (mapStyle === "atlas" && p.c !== "tour" && p.c !== "gov" && p.c !== "hosp") continue;
+      if (isNearActiveNode(p.x, p.y, padNode)) continue;
+      const d = Math.hypot(p.x - wx, p.y - wy);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  function drawPoiTooltip(p) {
+    const sx = (p.x - cam.x) * cam.zoom + viewW / 2;
+    const sy = (p.y - cam.y) * cam.zoom + viewH / 2;
+    const st = POI_STYLE[p.c] || POI_STYLE.gov;
+    const title = p.n;
+    const sub = st.label;
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.font = "700 12px 'Segoe UI', system-ui, sans-serif";
+    const w1 = ctx.measureText(title).width;
+    ctx.font = "600 10px 'Segoe UI', system-ui, sans-serif";
+    const w2 = ctx.measureText(sub).width;
+    const bw = Math.max(w1, w2) + 22;
+    const bh = 38;
+    const bx = Math.max(10, Math.min(viewW - bw - 10, sx - bw / 2));
+    const by = sy - bh - 16 < 10 ? sy + 18 : sy - bh - 14;
+
+    ctx.fillStyle = "rgba(255, 252, 245, 0.97)";
+    ctx.strokeStyle = st.bg;
+    ctx.lineWidth = 1.6;
+    ctx.shadowColor = "rgba(15, 23, 42, 0.18)";
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 3;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.shadowColor = "transparent";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.font = "700 12px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = "#1e293b";
+    ctx.fillText(title, bx + 11, by + 6);
+    ctx.font = "600 10px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = st.bg;
+    ctx.fillText(sub, bx + 11, by + 22);
     ctx.restore();
   }
 
@@ -5197,6 +5443,7 @@
     const w = screenToWorld(e.clientX, e.clientY);
     pointerWorld = w;
     hoverNode = findNodeAtWorld(w.x, w.y, 8);
+    hoverPoi = hoverNode ? null : findPoiAtWorld(w.x, w.y);
 
     if (draggingRoute) {
       const dist = Math.hypot(e.clientX - draggingRoute.startX, e.clientY - draggingRoute.startY);
@@ -5217,7 +5464,7 @@
       return;
     }
 
-    canvas.classList.toggle("hover-node", !!hoverNode);
+    canvas.classList.toggle("hover-node", !!hoverNode || !!hoverPoi);
   });
 
   canvas.addEventListener("pointerup", (e) => {
