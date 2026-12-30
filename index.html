@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ANGKU — Angkutan Kuningan | Game Strategi Transit</title>
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -66,6 +66,7 @@
         <button class="icon-btn active" id="btn-map-style" title="Ganti tampilan peta: Google Maps Style / Atlas">🗺️ GMap</button>
         <button class="icon-btn" id="btn-roads" title="Tampilkan/Sembunyikan Jalan Asli">Jalan</button>
         <button class="icon-btn" id="btn-mute" title="Suara">🔊</button>
+        <button class="icon-btn" id="btn-tutorial" title="Panduan Cara Main">❓ Panduan</button>
         <button class="icon-btn" id="btn-restart" title="Mulai Ulang">↺</button>
       </div>
     </div>
@@ -137,6 +138,32 @@
       <button class="icon-btn" id="btn-zoom-in" title="Perbesar Peta">+</button>
       <button class="icon-btn" id="btn-zoom-out" title="Perkecil Peta">−</button>
       <button class="icon-btn" id="btn-zoom-reset" title="Pusatkan Peta">⌖</button>
+    </div>
+
+    <!-- Interactive New Player Tutorial Card -->
+    <div id="tutorial-card" class="tutorial-card hidden" role="dialog" aria-label="Panduan Cara Main ANGKU">
+      <div class="tut-head">
+        <div class="tut-badge-row">
+          <span class="tut-badge">Panduan Singkat</span>
+          <span class="tut-step-num" id="tut-step-num">1 / 5</span>
+        </div>
+        <button class="tut-skip" id="btn-tut-skip" title="Lewati panduan">Lewati</button>
+      </div>
+      <div class="tut-body">
+        <div class="tut-icon" id="tut-icon">🛣️</div>
+        <div class="tut-copy">
+          <h3 id="tut-title">Sambungkan Jalur Pertama</h3>
+          <p id="tut-text">-</p>
+          <div class="tut-done-tag hidden" id="tut-done-tag">✅ Bagus sekali! Jalur berhasil tersambung.</div>
+        </div>
+      </div>
+      <div class="tut-foot">
+        <div class="tut-dots" id="tut-dots"></div>
+        <div class="tut-btns">
+          <button class="tut-btn-sec" id="btn-tut-prev">←</button>
+          <button class="tut-btn-pri" id="btn-tut-next">Lanjut →</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -470,10 +497,10 @@
     </div>
   </div>
 
-  <script src="data/kuningan_map_data.js?v=10"></script>
-  <script src="data/kuningan_road_graph.js?v=10"></script>
-  <script src="js/audio.js?v=10"></script>
-  <script src="js/vehicle3d.js?v=10"></script>
-  <script src="js/game.js?v=10"></script>
+  <script src="data/kuningan_map_data.js?v=11"></script>
+  <script src="data/kuningan_road_graph.js?v=11"></script>
+  <script src="js/audio.js?v=11"></script>
+  <script src="js/vehicle3d.js?v=11"></script>
+  <script src="js/game.js?v=11"></script>
 </body>
 </html>

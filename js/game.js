@@ -697,6 +697,161 @@
   let shakeTime = 0;
   let firstConnectHintDone = false;
 
+  // Interactive new-player tutorial state
+  let tutorialActive = false;
+  let tutorialStep = 0;
+  let tutorialConnectedDone = false;
+  let tutorialAutoPaused = false;
+  const TUTORIAL_STORAGE_KEY = "angku_tutorial_done";
+  const tutorialCard = document.getElementById("tutorial-card");
+  const tutStepNum = document.getElementById("tut-step-num");
+  const tutIcon = document.getElementById("tut-icon");
+  const tutTitle = document.getElementById("tut-title");
+  const tutText = document.getElementById("tut-text");
+  const tutDoneTag = document.getElementById("tut-done-tag");
+  const tutDots = document.getElementById("tut-dots");
+  const btnTutPrev = document.getElementById("btn-tut-prev");
+  const btnTutNext = document.getElementById("btn-tut-next");
+  const btnTutSkip = document.getElementById("btn-tut-skip");
+  const btnTutorial = document.getElementById("btn-tutorial");
+
+  const TUTORIAL_STEPS = [
+    {
+      icon: "🛣️",
+      title: "1. Sambungkan Rute Pertama",
+      text: "Tarik garis (drag) dari satu titik Halte ke titik lain — contohnya dari <strong>Kuningan Kota</strong> ke <strong>Garawangi</strong> (ikuti panah berkedip di peta). Jalur otomatis mengikuti jalan utama!",
+      spot: [],
+      showArrow: true,
+    },
+    {
+      icon: "🎫",
+      title: "2. Layani Penumpang & Transit",
+      text: "Tiap penumpang punya <strong>bentuk tujuan</strong>: <strong>■ Kotak</strong> (Kota), <strong>● Lingkaran</strong> (Air), <strong>◆ Berlian</strong> (Sejarah), <strong>▲ Segitiga</strong> (Gunung). Antar ke tujuan untuk mendapat kas!",
+      spot: ["#legend-box"],
+    },
+    {
+      icon: "🚌",
+      title: "3. Atur Jalur & Armada 3D",
+      text: "Di panel kiri: <strong>seret ⋮⋮</strong> untuk mengurutkan jalur, klik <strong>✏️</strong> untuk ubah nama, warna, rute berputar (<strong>Loop</strong>), atau servis & modifikasi armada 3D (AC, Turbo, Suspensi).",
+      spot: ["#routes-sidebar"],
+    },
+    {
+      icon: "🏗️",
+      title: "4. Upgrade Halte → Terminal",
+      text: "<strong>Klik titik Halte</strong> mana pun di peta untuk melihat info & menaikkan levelnya. Untuk membuka <strong>Jalur Luar Kota</strong> (Cirebon/Majalengka), Halte wajib di-upgrade jadi <strong>Terminal</strong>!",
+      spot: ["#btn-buy-line"],
+    },
+    {
+      icon: "🏛️",
+      title: "5. Jaga Kas, Misi & Reputasi",
+      text: "Pantau <strong>Biaya/hr</strong> & <strong>Kepuasan</strong>. Kerjakan tombol <strong>🏛️ Misi</strong> (Request Bupati/Warga), gunakan <strong>Promo</strong> untuk lawan ojol online, dan klik <strong>🏦 Bank</strong> jika kas mencapai Rp 0!",
+      spot: ["#btn-dishub", "#btn-bank"],
+    },
+  ];
+
+  function clearTutorialSpotlights() {
+    for (const el of document.querySelectorAll(".tut-spotlight")) {
+      el.classList.remove("tut-spotlight");
+    }
+  }
+
+  function renderTutorialStep() {
+    if (!tutorialCard) return;
+    clearTutorialSpotlights();
+    const st = TUTORIAL_STEPS[tutorialStep];
+    if (!st) return;
+    if (tutStepNum) tutStepNum.textContent = `${tutorialStep + 1} / ${TUTORIAL_STEPS.length}`;
+    if (tutIcon) tutIcon.textContent = st.icon;
+    if (tutTitle) tutTitle.textContent = st.title;
+    if (tutText) tutText.innerHTML = st.text;
+    if (tutDoneTag) tutDoneTag.classList.toggle("hidden", !(tutorialStep === 0 && tutorialConnectedDone));
+    if (tutDots) {
+      tutDots.innerHTML = TUTORIAL_STEPS.map((_, idx) => `<span class="tut-dot${idx === tutorialStep ? " active" : ""}"></span>`).join("");
+    }
+    if (btnTutPrev) btnTutPrev.disabled = tutorialStep === 0;
+    if (btnTutNext) {
+      btnTutNext.textContent = tutorialStep === TUTORIAL_STEPS.length - 1 ? "Mulai Main!" : "Lanjut →";
+    }
+    for (const sel of st.spot || []) {
+      const el = document.querySelector(sel);
+      if (el) el.classList.add("tut-spotlight");
+    }
+  }
+
+  function openTutorial(resetStep = true) {
+    if (!tutorialCard) return;
+    if (resetStep) {
+      tutorialStep = 0;
+      tutorialConnectedDone = false;
+    }
+    tutorialActive = true;
+    if (!paused) {
+      paused = true;
+      tutorialAutoPaused = true;
+      setSpeedButtons();
+    }
+    if (hintPill) hintPill.classList.add("hidden");
+    tutorialCard.classList.remove("hidden");
+    renderTutorialStep();
+  }
+
+  function closeTutorial(markDone = true) {
+    if (!tutorialCard) return;
+    tutorialActive = false;
+    clearTutorialSpotlights();
+    tutorialCard.classList.add("hidden");
+    if (hintPill) hintPill.classList.remove("hidden");
+    if (markDone) {
+      try { localStorage.setItem(TUTORIAL_STORAGE_KEY, "1"); } catch {}
+    }
+    if (tutorialAutoPaused) {
+      paused = false;
+      tutorialAutoPaused = false;
+      setSpeedButtons();
+    }
+  }
+
+  function drawTutorialArrow() {
+    if (!tutorialActive || tutorialStep !== 0 || tutorialConnectedDone) return;
+    const from = nodeById["alun"];
+    const to = nodeById["garawangi"];
+    if (!from || !to || !from.unlocked || !to.unlocked) return;
+    const t = Date.now() / 1000;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 5);
+    ctx.save();
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 4.5 / Math.sqrt(Math.max(0.7, cam.zoom));
+    ctx.setLineDash([8, 6]);
+    ctx.lineDashOffset = -t * 36;
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Moving bright bead showing drag direction from Kuningan Kota -> Garawangi
+    const frac = (t * 0.65) % 1;
+    const bx = from.x + (to.x - from.x) * frac;
+    const by = from.y + (to.y - from.y) * frac;
+    ctx.fillStyle = "#f59e0b";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(bx, by, 7 + pulse * 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pulsing highlight rings on both starter target nodes
+    for (const nd of [from, to]) {
+      ctx.strokeStyle = `rgba(245, 158, 11, ${0.45 + pulse * 0.45})`;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(nd.x, nd.y, 21 + pulse * 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // Entities
   let nodes = [];
   let nodeById = {};
@@ -1250,6 +1405,7 @@
     rivals = [];
     shakeTime = 0;
     firstConnectHintDone = false;
+    if (typeof closeTutorial === "function" && tutorialActive) closeTutorial(false);
 
     nodes = MAP.nodes.concat(EXTERNAL_NODES).map((raw) => ({
       id: raw.id,
@@ -4227,6 +4383,16 @@
       hintPill.innerHTML =
         "<strong>Mantap!</strong> Tip: Seret balik ke titik sebelumnya untuk memendekkan rute, atau klik titik untuk <em>upgrade</em> kapasitas terminal.";
     }
+    if (tutorialActive && tutorialStep === 0 && !tutorialConnectedDone) {
+      tutorialConnectedDone = true;
+      renderTutorialStep();
+      setTimeout(() => {
+        if (tutorialActive && tutorialStep === 0) {
+          tutorialStep = 1;
+          renderTutorialStep();
+        }
+      }, 1150);
+    }
     renderRoutesBar();
   }
 
@@ -4325,6 +4491,9 @@
 
     // 6. Drag preview spline while building a route
     drawDragPreview();
+
+    // 6b. Animated guide arrow for Step 1 of New Player Tutorial
+    drawTutorialArrow();
 
     // 7. Pulse rings
     for (const r of pulseRings) {
@@ -5760,6 +5929,46 @@
       addSpeechBubble("alun", NODE_STORIES.alun, 7.5);
       addSpeechBubble("waduk", NODE_STORIES.waduk, 9.0);
       showBanner(`Selamat bertugas, CEO ANGKU ${currentPlayer.name}!`, false, 4.2);
+      // Automatically open short interactive tutorial for first-time players
+      let tutDone = false;
+      try { tutDone = localStorage.getItem(TUTORIAL_STORAGE_KEY) === "1"; } catch {}
+      if (!tutDone) {
+        openTutorial(true);
+      }
+    });
+  }
+
+  if (btnTutorial) {
+    btnTutorial.addEventListener("click", () => {
+      sfx.click();
+      if (tutorialActive) closeTutorial(false);
+      else openTutorial(true);
+    });
+  }
+  if (btnTutSkip) {
+    btnTutSkip.addEventListener("click", () => {
+      sfx.click();
+      closeTutorial(true);
+    });
+  }
+  if (btnTutPrev) {
+    btnTutPrev.addEventListener("click", () => {
+      if (tutorialStep > 0) {
+        sfx.click();
+        tutorialStep -= 1;
+        renderTutorialStep();
+      }
+    });
+  }
+  if (btnTutNext) {
+    btnTutNext.addEventListener("click", () => {
+      sfx.click();
+      if (tutorialStep < TUTORIAL_STEPS.length - 1) {
+        tutorialStep += 1;
+        renderTutorialStep();
+      } else {
+        closeTutorial(true);
+      }
     });
   }
 
