@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jalur Kuningan — Game Strategi Transit & Wisata</title>
+  <link rel="stylesheet" href="styles.css?v=6" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Main In-Game HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-top">
+      <div class="stat-strip">
+        <div class="brand-mini">
+          <div class="brand-badge">AK</div>
+          <div>
+            <div class="title">ANGKU</div>
+            <div class="sub">Angkutan Kuningan</div>
+          </div>
+        </div>
+        <div class="stat-pill">
+          <span class="label">Hari</span>
+          <span class="value" id="stat-day">Hari 1</span>
+          <div class="day-progress"><div id="day-bar"></div></div>
+        </div>
+        <div class="stat-pill">
+          <span class="label">Terlayani</span>
+          <span class="value" id="stat-score">0</span>
+          <span class="sub-rival" id="stat-stolen" title="Penumpang direbut transportasi online">Ojol: 0</span>
+        </div>
+        <div class="stat-pill money" id="money-pill">
+          <span class="label">Kas Daerah</span>
+          <span class="value" id="stat-money">Rp 110rb</span>
+          <span class="sub-delta" id="stat-upkeep">Biaya/hr: -Rp 40rb</span>
+        </div>
+        <div class="stat-pill loan-pill hidden" id="loan-pill">
+          <span class="label" id="loan-label">Tagihan (Hari -)</span>
+          <div class="loan-row">
+            <span class="value" id="stat-loan">Rp 0</span>
+            <button class="loan-pay-btn" id="btn-pay-loan" title="Lunasi pinjaman sekarang">Bayar</button>
+          </div>
+          <div class="day-progress loan-bar"><div id="loan-bar"></div></div>
+        </div>
+        <div class="stat-pill" id="satisfaction-pill" title="Indeks Kepuasan Masyarakat Kabupaten Kuningan">
+          <span class="label">Kepuasan</span>
+          <span class="value" id="stat-sat">85%</span>
+        </div>
+        <div class="stat-pill lives" id="lives-pill">
+          <span class="label">Reputasi</span>
+          <span class="value" id="stat-lives">♥♥♥</span>
+        </div>
+      </div>
+
+      <div class="top-controls">
+        <button class="icon-btn dishub-btn" id="btn-dishub" title="Meja Dishub: Misi, Aspirasi, Keluhan, Inspektorat & Request Bupati">
+          🏛️ Misi <span class="badge-count hidden" id="dishub-badge">0</span>
+        </button>
+        <button class="icon-btn" id="btn-bank" title="Bank Daerah & Pinjaman">🏦 Bank</button>
+        <div class="ctrl-sep"></div>
+        <button class="icon-btn" id="btn-pause" title="Jeda / Lanjutkan (Spasi)">❚❚</button>
+        <button class="icon-btn active" id="btn-speed1" title="Kecepatan Normal">1×</button>
+        <button class="icon-btn" id="btn-speed2" title="Kecepatan Cepat">2×</button>
+        <div class="ctrl-sep"></div>
+        <button class="icon-btn" id="btn-roads" title="Tampilkan/Sembunyikan Jalan Asli">Jalan</button>
+        <button class="icon-btn" id="btn-mute" title="Suara">🔊</button>
+        <button class="icon-btn" id="btn-restart" title="Mulai Ulang">↺</button>
+      </div>
+    </div>
+
+    <div id="event-banner" class="event-banner">
+      <span id="event-banner-text"></span>
+      <button id="event-action-btn" class="event-action-btn hidden"></button>
+    </div>
+
+    <!-- Left Sidebar: Unlimited Route List with Drag & Drop Reordering -->
+    <aside id="routes-sidebar" class="routes-sidebar">
+      <div class="rs-head">
+        <div>
+          <strong>Jalur Aktif <span id="routes-count">0</span></strong>
+          <small>Seret ⋮⋮ untuk atur urutan</small>
+        </div>
+        <button class="rs-add-btn" id="btn-sidebar-add" title="Buka Jalur Baru">+</button>
+      </div>
+      <div class="routes-bar" id="routes-bar"></div>
+    </aside>
+
+    <!-- Persistent Active Warnings Stack -->
+    <div id="warnings-stack" class="warnings-stack"></div>
+
+    <div id="legend-box" class="legend-box">
+      <div class="legend-title">Kategori Tujuan</div>
+      <div class="legend-item"><span class="lg-shape square"></span><span class="lg-label">Kota & Niaga</span><b class="lg-cnt" id="cnt-niaga">0</b></div>
+      <div class="legend-item"><span class="lg-shape diamond"></span><span class="lg-label">Sejarah & Budaya</span><b class="lg-cnt" id="cnt-sejarah">0</b></div>
+      <div class="legend-item"><span class="lg-shape circle"></span><span class="lg-label">Air & Telaga</span><b class="lg-cnt" id="cnt-air">0</b></div>
+      <div class="legend-item"><span class="lg-shape triangle"></span><span class="lg-label">Alam & Gunung</span><b class="lg-cnt" id="cnt-alam">0</b></div>
+      <div class="legend-item"><span class="lg-shape star-ext"></span><span class="lg-label">Luar Kota</span><b class="lg-cnt" id="cnt-luarkota">0</b></div>
+      <div class="legend-item" id="legend-rival" style="margin-top:5px;padding-top:4px;border-top:1px dashed rgba(36,49,41,0.14);color:#7e22ce;"><span class="lg-shape rival"></span>Pesaing Online</div>
+      <div style="margin-top:6px;padding-top:5px;border-top:1px solid rgba(36,49,41,0.1);font-size:10px;">
+        Rekor: <strong id="stat-best">0</strong>
+      </div>
+    </div>
+
+    <div class="hint-pill" id="hint-pill">
+      <strong>Cara Main:</strong> Seret (<em>drag</em>) dari satu titik ke titik lain untuk menyambung rute. Penumpang akan otomatis transit di hub! Klik titik untuk info & upgrade terminal.
+    </div>
+
+    <div class="zoom-box">
+      <button class="icon-btn" id="btn-zoom-in" title="Perbesar Peta">+</button>
+      <button class="icon-btn" id="btn-zoom-out" title="Perkecil Peta">−</button>
+      <button class="icon-btn" id="btn-zoom-reset" title="Pusatkan Peta">⌖</button>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="dock">
+        <button class="action-btn edit-line-btn" id="btn-edit-line" title="Atur nama, warna, armada 3D & mode putar jalur terpilih">
+          <span>✏️ Atur</span>
+          <span class="cost" id="edit-line-sub">Jalur & 3D</span>
+        </button>
+        <div class="dock-sep"></div>
+        <div class="shop-bar">
+          <button class="action-btn" id="btn-buy-bus" title="Tambah 1 armada shuttle di jalur terpilih">
+            <span>+ Armada</span>
+            <span class="cost" id="cost-bus">Rp 85rb</span>
+          </button>
+          <button class="action-btn" id="btn-buy-line" title="Buka jalur baru (Angkutan Desa, Angkutan Umum, atau Luar Kota)">
+            <span>+ Jalur Baru</span>
+            <span class="cost" id="cost-line">Rp 90rb+</span>
+          </button>
+          <button class="action-btn" id="btn-buy-upgrade" title="Perbesar kapasitas & kecepatan armada di jalur terpilih">
+            <span>Bus Besar</span>
+            <span class="cost" id="cost-upgrade">Rp 110rb</span>
+          </button>
+          <button class="action-btn" id="btn-buy-road" title="Aspal hotmix: +18% kecepatan semua armada">
+            <span>Jalan Mulus</span>
+            <span class="cost" id="cost-road">Rp 140rb</span>
+          </button>
+          <button class="action-btn promo-btn" id="btn-promo" title="Luncurkan promo tarif untuk datangkan penumpang & hadang pesaing online">
+            <span>Promo</span>
+            <span class="cost" id="cost-promo">Rp 30rb</span>
+          </button>
+          <button class="action-btn danger-btn" id="btn-clear-line" title="Hapus jalur terpilih">
+            <span>Hapus Jalur</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Station Inspector Card -->
+  <div id="station-card" class="station-card hidden">
+    <div class="sc-head">
+      <div>
+        <div class="sc-name" id="sc-name">-</div>
+        <div class="sc-sub" id="sc-sub">-</div>
+      </div>
+      <button class="sc-close" id="sc-close" title="Tutup">×</button>
+    </div>
+    <div class="sc-coords" id="sc-coords">-</div>
+    <div class="sc-story" id="sc-story"></div>
+    <div class="sc-stats">
+      <span id="sc-wait">Menunggu: 0/6</span>
+      <span id="sc-lvl">Terminal Lv.1</span>
+    </div>
+    <button class="sc-upgrade" id="sc-upgrade-btn">Perluas Terminal (Rp 75rb)</button>
+  </div>
+
+  <!-- Title / Start Overlay -->
+  <div id="title-overlay" class="overlay">
+    <div class="modal-card">
+      <div class="hero-art">
+        <img src="assets/hero_kuningan.jpg" alt="Ilustrasi Kabupaten Kuningan" id="hero-img" onerror="this.style.display='none'" />
+        <div class="hero-title-wrap">
+          <span class="hero-eyebrow">Dinas Transportasi Umum • Kab. Kuningan</span>
+          <h1>Jalur Kuningan</h1>
+          <p>Bertindak sebagai Kepala Dishub Kuningan: tata jalur wisata & lingkar kota, penuhi Request Bupati, lolos audit Inspektorat, dan tangani keluhan warga!</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="login-box">
+          <div id="welcome-back-box" class="welcome-back-box hidden">
+            <div class="wb-title">👋 Selamat datang kembali, <strong id="wb-name">Pemain</strong>!</div>
+          </div>
+          <div id="name-entry-box" class="form-group" style="margin-bottom:0;">
+            <label for="player-name-input">Nama Pemain *</label>
+            <input type="text" id="player-name-input" maxlength="40" placeholder="Masukkan namamu lalu tekan Enter..." autocomplete="name" />
+          </div>
+          <div class="login-error hidden" id="login-error">Silakan masukkan nama pemain terlebih dahulu.</div>
+        </div>
+        <div class="feature-grid" style="margin-top:12px;">
+          <div class="feature-item">
+            <strong>🚐 3 Tipe Jalur</strong>
+            Angkutan Desa (Rp 8rb), Angkutan Umum (Rp 12rb), & Luar Kota ke Cirebon/Majalengka (Rp 24rb)!
+          </div>
+          <div class="feature-item">
+            <strong>📉 Tantangan Dishub</strong>
+            Biaya harian, ekonomi lemah, ojol online, kondisi armada, & pinjaman jatuh tempo.
+          </div>
+          <div class="feature-item">
+            <strong>🎨 Armada & 3D Mod</strong>
+            Upgrade Angkot hingga Big Bus Eksekutif & modifikasi AC, Turbo, Suspensi di miniatur 3D!
+          </div>
+        </div>
+        <button class="primary-cta" id="btn-start">Masuk & Mulai Main</button>
+        <div class="data-credit">Peta batas wilayah & jalan utama: OpenStreetMap (Nominatim & Overpass API) • Kabupaten Kuningan (32.08)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Milestone Bonus Overlay -->
+  <div id="milestone-overlay" class="overlay hidden">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="milestone-head">
+        <h2 id="milestone-title">Capaian Hari 3!</h2>
+        <p id="milestone-sub">Pilih 1 bantuan pengembangan untuk memperluas jaringan transit Kuningan.</p>
+      </div>
+      <div class="modal-body">
+        <div class="choice-grid" id="milestone-choices"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Route & Fleet Editor Modal (Rename, Color, Loop, Delete Line, Fleet Condition & Mods) -->
+  <div id="route-edit-overlay" class="overlay hidden">
+    <div class="modal-card" style="max-width: 600px;">
+      <div class="milestone-head" id="route-edit-head" style="background: linear-gradient(135deg, #0f766e, #15803d);">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h2>Atur Jalur & Armada</h2>
+          <button class="sc-close" id="btn-close-route-edit" style="color:#fffcf5;font-size:22px;">×</button>
+        </div>
+        <p>Ubah nama, warna, rute berputar, hapus jalur, pantau kondisi & modifikasi tiap armada.</p>
+      </div>
+      <div class="modal-body" style="max-height:74vh;overflow-y:auto;">
+        <div class="dishub-tabs" id="route-editor-tabs">
+          <button class="tab-pill active" data-rtab="route">🛣️ Jalur & Rute</button>
+          <button class="tab-pill" data-rtab="fleet">🚌 Armada & Modifikasi</button>
+        </div>
+
+        <div id="rtab-route-panel">
+          <div class="form-group">
+            <label for="route-name-input">Nama Jalur</label>
+            <input type="text" id="route-name-input" maxlength="18" placeholder="Contoh: Lingkar Kota" />
+          </div>
+          <div class="form-group">
+            <label>Tipe Jalur Angkutan</label>
+            <div class="route-type-grid" id="route-type-picker"></div>
+          </div>
+          <div class="form-group mgmt-box" id="route-mgmt-box"></div>
+          <div class="form-group">
+            <label>Warna Jalur</label>
+            <div class="color-swatches" id="route-color-swatches"></div>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+              <input type="color" id="route-color-picker" value="#d97706" />
+              <span style="font-size:11.5px;color:var(--ink-soft);">Atau pilih warna kustom</span>
+            </div>
+          </div>
+          <div class="form-group loop-toggle-box">
+            <label class="toggle-row">
+              <input type="checkbox" id="route-loop-toggle" />
+              <span>
+                <strong>🔄 Jalur Berputar (Loop)</strong>
+                <small id="route-loop-hint">Titik akhir otomatis tersambung kembali ke titik awal (minimal 3 titik).</small>
+              </span>
+            </label>
+          </div>
+          <div class="form-group">
+            <label>Urutan Titik pada Jalur</label>
+            <div class="stop-list" id="route-stop-list"></div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="primary-cta" id="btn-save-route-edit" style="flex:1;">Simpan Pengaturan</button>
+            <button class="danger-cta" id="btn-delete-line-modal" title="Hapus seluruh titik dan armada di jalur ini">🗑️ Hapus Jalur</button>
+          </div>
+        </div>
+
+        <div id="rtab-fleet-panel" class="hidden">
+          <div class="showroom-3d">
+            <canvas id="vehicle-3d-canvas" width="520" height="190"></canvas>
+            <div class="showroom-caption" id="showroom-caption">Miniatur 3D Armada • Klik kartu unit di bawah untuk inspeksi & modifikasi</div>
+          </div>
+          <div class="fleet-toolbar">
+            <div class="fleet-avg" id="fleet-avg-info">Kondisi rata-rata: 100%</div>
+            <div style="display:flex;gap:6px;">
+              <button class="mc-action-btn" id="btn-fleet-repair-all">🔧 Servis Semua</button>
+              <button class="mc-action-btn" id="btn-fleet-add-bus" style="background:#d97706;">+ Tambah Armada</button>
+            </div>
+          </div>
+          <div class="fleet-list" id="fleet-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Route Type Picker Modal -->
+  <div id="new-line-overlay" class="overlay hidden">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="milestone-head" style="background: linear-gradient(135deg, #1e3a2f, #0f766e);">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h2>Buka Jalur Baru</h2>
+          <button class="sc-close" id="btn-close-new-line" style="color:#fffcf5;font-size:22px;">×</button>
+        </div>
+        <p>Pilih jenis trayek sesuai kebutuhan wilayah. Tiap tipe memiliki harga buka, tarif penumpang, dan biaya harian berbeda.</p>
+      </div>
+      <div class="modal-body">
+        <div class="choice-grid" id="new-line-choices"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dishub Missions / Aspirasi / Keluhan / Inspektorat / Request Bupati Modal -->
+  <div id="dishub-overlay" class="overlay hidden">
+    <div class="modal-card" style="max-width: 680px;">
+      <div class="milestone-head" style="background: linear-gradient(135deg, #1e3a2f, #0f766e);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+          <div>
+            <h2>🏛️ Dinas Transportasi Umum Kuningan</h2>
+            <p>Kelola Request Bupati, Inspeksi Inspektorat, Aspirasi & Keluhan Masyarakat.</p>
+          </div>
+          <button class="sc-close" id="btn-close-dishub" style="color:#fffcf5;font-size:22px;">×</button>
+        </div>
+      </div>
+      <div class="modal-body" style="max-height:70vh;overflow-y:auto;">
+        <div class="dishub-tabs" id="dishub-tabs">
+          <button class="tab-pill active" data-tab="all">Semua</button>
+          <button class="tab-pill" data-tab="penumpang">🎫 Penumpang</button>
+          <button class="tab-pill" data-tab="bupati">🏛️ Bupati</button>
+          <button class="tab-pill" data-tab="inspektorat">🔍 Inspektorat</button>
+          <button class="tab-pill" data-tab="aspirasi">📣 Aspirasi</button>
+          <button class="tab-pill" data-tab="keluhan">😤 Keluhan</button>
+        </div>
+        <div class="mission-list" id="mission-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bank / Loan Modal -->
+  <div id="loan-overlay" class="overlay hidden">
+    <div class="modal-card" style="max-width: 580px;">
+      <div class="milestone-head" style="background: linear-gradient(135deg, #92400e, #b45309);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+          <div>
+            <h2 id="loan-modal-title">Bank Daerah Kuningan</h2>
+            <p id="loan-modal-sub">Kelola kas, biaya operasional harian, dan fasilitas pinjaman darurat.</p>
+          </div>
+          <button class="sc-close" id="btn-close-loan" style="color:#fffcf5;font-size:22px;" title="Tutup">×</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="bank-summary" id="bank-summary"></div>
+        <div id="bank-active-box" class="bank-active-box hidden"></div>
+        <div id="bank-offers-wrap">
+          <div class="bank-section-title">Pilih Paket Pinjaman Darurat</div>
+          <div class="choice-grid" id="loan-choices"></div>
+        </div>
+        <p class="bank-note" id="bank-note"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Intro Story Modal: Bupati Kuningan appoints Player as CEO ANGKU -->
+  <div id="story-intro-overlay" class="overlay hidden">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="milestone-head" style="background: linear-gradient(135deg, #1e3a2f, #0f766e);">
+        <span class="hero-eyebrow" style="margin-bottom:6px;">Surat Keputusan Bupati Kuningan</span>
+        <h2>Pelantikan CEO ANGKU</h2>
+        <p>Angkutan Kuningan • BUMD Pemerintah Daerah</p>
+      </div>
+      <div class="modal-body">
+        <div class="story-letter">
+          <div class="story-avatar">🏛️</div>
+          <div class="story-text">
+            <p id="story-intro-greeting">Kepada Yth. <strong>CEO ANGKU</strong>,</p>
+            <p>Selama bertahun-tahun, angkutan umum di Kabupaten Kuningan dikelola oleh pihak swasta. Akibatnya, tarif tidak menentu, layanan belum merata, dan banyak kecamatan kesulitan akses.</p>
+            <p>Mulai hari ini, <strong>Pemerintah Daerah resmi mengambil alih pengelolaan</strong> di bawah <strong>ANGKU (Angkutan Kuningan)</strong>. Saya menunjukmu langsung sebagai <strong>CEO ANGKU</strong> untuk menata rute, melayani warga, menghadapi pesaing transportasi online, serta menjaga keuangan daerah tetap sehat.</p>
+          </div>
+        </div>
+        <div class="story-quote" id="story-intro-quote">“Selamat bekerja. Masa depan transportasi masyarakat Kuningan ada di tanganmu.” — <b>Bupati Kuningan</b></div>
+        <button class="primary-cta" id="btn-story-start">Siap Mengemban Amanah →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Review Final State Floating Bar (shown when inspecting frozen map after Game Over) -->
+  <div id="review-bar" class="review-bar hidden">
+    <div class="rb-info">
+      <strong>👁️ Tinjau Kondisi Terakhir</strong>
+      <span id="review-reason">Peta dalam keadaan berhenti — geser, zoom, atau klik titik untuk inspeksi.</span>
+    </div>
+    <div class="rb-actions">
+      <button class="mc-action-btn" id="btn-back-summary">← Kembali ke Resume</button>
+      <button class="mc-action-btn" id="btn-review-restart" style="background:#d97706;">↺ Main Lagi</button>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="modal-card" style="max-width: 640px;">
+      <div class="milestone-head" style="background: linear-gradient(135deg, #7f1d1d, #b91c1c);">
+        <h2>Operasional Terhenti — Laporan Evaluasi</h2>
+        <p id="gameover-reason">Salah satu terminal mengalami antrean terlalu panjang.</p>
+      </div>
+      <div class="modal-body" style="max-height:72vh;overflow-y:auto;">
+        <div class="bupati-review" id="go-bupati-review">
+          <div class="br-head">
+            <span class="br-badge">🏛️ Review Resmi Bupati Kuningan</span>
+            <span class="br-stars" id="go-bupati-stars">⭐⭐⭐</span>
+          </div>
+          <div class="br-title" id="go-bupati-title">Evaluasi Kinerja CEO ANGKU</div>
+          <p class="br-comment" id="go-bupati-comment">-</p>
+        </div>
+        <div class="summary-stats" style="grid-template-columns: repeat(5, 1fr);">
+          <div class="summary-box">
+            <div class="num" id="go-score">0</div>
+            <div class="lbl">Terlayani</div>
+          </div>
+          <div class="summary-box">
+            <div class="num" id="go-day">1</div>
+            <div class="lbl">Hari</div>
+          </div>
+          <div class="summary-box">
+            <div class="num" id="go-sat" style="color:#0f766e;">0%</div>
+            <div class="lbl">Kepuasan</div>
+          </div>
+          <div class="summary-box">
+            <div class="num" id="go-stolen" style="color:#7e22ce;">0</div>
+            <div class="lbl">Direbut Ojol</div>
+          </div>
+          <div class="summary-box">
+            <div class="num" id="go-best">0</div>
+            <div class="lbl">Rekor</div>
+          </div>
+        </div>
+
+        <div class="resume-section">
+          <div class="bank-section-title">📋 Resume Masalah & Rekomendasi Penyelesaian</div>
+          <div class="resume-list" id="go-resume-list"></div>
+        </div>
+
+        <details class="incident-details" id="go-incident-details">
+          <summary>Lihat Riwayat Kejadian Terakhir (<span id="go-incident-count">0</span>)</summary>
+          <ul class="incident-log" id="go-incident-log"></ul>
+        </details>
+
+        <div class="db-save-status" id="db-save-status">Menyimpan hasil permainan...</div>
+
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+          <button class="secondary-cta" id="btn-view-final">👁️ Kondisi Terakhir</button>
+          <button class="primary-cta" id="btn-play-again" style="flex:1;min-width:140px;">Main Lagi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="data/kuningan_map_data.js?v=6"></script>
+  <script src="js/audio.js?v=6"></script>
+  <script src="js/vehicle3d.js?v=6"></script>
+  <script src="js/game.js?v=6"></script>
+</body>
+</html>
