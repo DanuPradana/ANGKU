@@ -28,6 +28,9 @@
   const hintPill = document.getElementById("hint-pill");
 
   const statDayEl = document.getElementById("stat-day");
+  const statClockEl = document.getElementById("stat-clock");
+  const statPhaseEl = document.getElementById("stat-phase");
+  const scPurposes = document.getElementById("sc-purposes");
   const dayBarEl = document.getElementById("day-bar");
   const statScoreEl = document.getElementById("stat-score");
   const statStolenEl = document.getElementById("stat-stolen");
@@ -150,9 +153,37 @@
     wisata: { label: "Wisata", color: "#0d9488", shape: "triangle" },
     kerja: { label: "Kerja", color: "#334155", shape: "circle" },
     luarkota: { label: "Luar Kota (AKDP)", color: "#4338ca", shape: "star" },
+    pulang: { label: "Pulang (Desa/Rumah)", color: "#475569", shape: "house" },
   };
 
-  // Authentic real-world destination purpose per node id
+  // Multi-purpose facilities around each real Kabupaten Kuningan halte/terminal!
+  const NODE_PURPOSES_MAP = {
+    alun: ["kerja", "rs", "sekolah", "pasar"], // Pusat kota: Pendopo/Kantor, RSUD 45, UNIKU/SMAN 1-2, Pasar Baru/Kepuh
+    garawangi: ["pasar", "sekolah", "kerja"],
+    kadugede: ["sekolah", "pasar", "kerja"],
+    linggarjati: ["wisata", "cafe", "rs"],
+    waduk: ["wisata", "cafe"],
+    cibulan: ["wisata", "cafe", "sekolah"],
+    sangkanhurip: ["cafe", "wisata"],
+    palutungan: ["cafe", "wisata"],
+    ciawigebang: ["rs", "pasar", "kerja", "sekolah"],
+    mandirancan: ["kerja", "sekolah", "pasar"],
+    cicerem: ["wisata", "cafe"],
+    luragung: ["pasar", "sekolah", "kerja"],
+    maleber: ["sekolah", "pasar"],
+    ciniru: ["rs", "pasar"],
+    subang: ["wisata", "pasar"],
+    cidahu: ["pasar", "kerja"],
+    cibingbin: ["kerja", "pasar", "rs"],
+  };
+
+  // Quiet/suburban/border areas act as residential home origins (morning outbound, afternoon/evening return!)
+  const RESIDENTIAL_NODE_IDS = new Set([
+    "garawangi", "kadugede", "cibulan", "palutungan", "mandirancan",
+    "luragung", "maleber", "ciniru", "subang", "cidahu", "cibingbin",
+  ]);
+
+  // Authentic primary icon purpose per node id (keeps map visually clean while node accepts all NODE_PURPOSES_MAP!)
   const NODE_PURPOSE_MAP = {
     alun: "kerja",          // Kuningan Kota: Pemda & perkantoran
     garawangi: "pasar",     // Sentra Pasar Garawangi
@@ -181,6 +212,12 @@
     if (id && NODE_PURPOSE_MAP[id]) return NODE_PURPOSE_MAP[id];
     if (t === "heritage" || t === "water" || t === "mountain") return "wisata";
     return "kerja";
+  }
+
+  function nodeAcceptsCat(node, cat) {
+    if (!node || !node.unlocked) return false;
+    if (cat === "pulang") return Boolean(node.isResidential);
+    return node.cat === cat || (Array.isArray(node.cats) && node.cats.includes(cat));
   }
 
   // 3 Distinct Route Types with DIFFERENT cost, bus price, tariff, upkeep, expansion limit & special facility!
@@ -638,7 +675,51 @@
     },
   ];
 
-  const DAY_LENGTH_SEC = 28;
+  const DAY_LENGTH_SEC = 48; // 1 full 24-hour cycle = 48s at 1x speed (1 game hour = 2s real)
+
+  function getGameClock() {
+    const frac = ((dayTimer % DAY_LENGTH_SEC) + DAY_LENGTH_SEC) % DAY_LENGTH_SEC / DAY_LENGTH_SEC;
+    const totalMin = Math.floor(frac * 1440);
+    const hour = Math.floor(totalMin / 60) % 24;
+    const min = totalMin % 60;
+    const str = `${String(hour).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+    let phase = "☀️ Siang";
+    let hint = "Jam Wisata & Siang";
+    let demandMult = 1.05;
+    let tint = "rgba(255, 255, 255, 0)";
+    if (hour >= 5 && hour < 8) {
+      phase = "🌅 Pagi";
+      hint = hour < 7 ? "Pasar & Berangkat Sekolah" : "Berangkat Sekolah & Kerja";
+      demandMult = 1.32;
+      tint = "rgba(251, 191, 36, 0.06)";
+    } else if (hour >= 8 && hour < 12) {
+      phase = "☀️ Pagi-Siang";
+      hint = "RS, Kantor & Wisata";
+      demandMult = 1.12;
+      tint = "rgba(255, 255, 255, 0)";
+    } else if (hour >= 12 && hour < 16) {
+      phase = "☀️ Siang";
+      hint = hour >= 13 ? "Pulang Sekolah & Wisata" : "Istirahat & Wisata";
+      demandMult = 1.18;
+      tint = "rgba(255, 248, 220, 0.04)";
+    } else if (hour >= 16 && hour < 20) {
+      phase = "🌇 Sore";
+      hint = hour < 18 ? "Pulang Kerja & Cafe" : "Pulang & Nongkrong Cafe";
+      demandMult = 1.34;
+      tint = "rgba(234, 88, 12, 0.08)";
+    } else if (hour >= 20 && hour < 24) {
+      phase = "🌙 Malam";
+      hint = "Cafe, Pulang & Luar Kota";
+      demandMult = 0.62;
+      tint = "rgba(30, 58, 138, 0.14)";
+    } else {
+      phase = "🌌 Dini Hari";
+      hint = "Sepi • AKDP / IGD";
+      demandMult = 0.28;
+      tint = "rgba(15, 23, 42, 0.20)";
+    }
+    return { hour, min, str, phase, hint, demandMult, tint };
+  }
   const WORLD_W = MAP.meta.worldW;
   const WORLD_H = MAP.meta.worldH;
 
@@ -1426,7 +1507,7 @@
   function initGame() {
     simTime = 0;
     day = 1;
-    dayTimer = 0;
+    dayTimer = (5.5 / 24) * DAY_LENGTH_SEC; // Start day at 05:30 morning rush!
     score = 0;
     stolenByRival = 0;
     deliveredByCat = { pasar: 0, rs: 0, sekolah: 0, cafe: 0, wisata: 0, kerja: 0, luarkota: 0 };
@@ -1490,6 +1571,8 @@
       sub: raw.sub,
       type: raw.type,
       cat: typeToCat(raw.type, raw.id),
+      cats: raw.isExternal ? ["luarkota"] : (NODE_PURPOSES_MAP[raw.id] || [typeToCat(raw.type, raw.id)]),
+      isResidential: !raw.isExternal && RESIDENTIAL_NODE_IDS.has(raw.id),
       lat: raw.lat,
       lon: raw.lon,
       x: raw.x,
@@ -1837,39 +1920,149 @@
   function availableCategories() {
     const set = new Set();
     for (const n of nodes) {
-      if (n.unlocked) set.add(n.cat);
+      if (!n.unlocked) continue;
+      if (n.isExternal) {
+        set.add("luarkota");
+      } else {
+        set.add(n.cat);
+        if (Array.isArray(n.cats)) {
+          for (const c of n.cats) set.add(c);
+        }
+      }
     }
     return Array.from(set);
+  }
+
+  function hasUnlockedResidential() {
+    return nodes.some((n) => n.unlocked && n.isResidential);
+  }
+
+  function pickScheduledPassenger(station, availCats) {
+    const clk = getGameClock();
+    const h = clk.hour;
+    const w = {};
+    const hasAkdpReady = nodes.some((n) => !n.isExternal && n.isTerminal) || lines.some((l) => l.routeType === "luar_kota");
+    const addW = (cat, val) => {
+      if (val <= 0) return;
+      if (cat === "luarkota" && !hasAkdpReady && day < 2) return;
+      if (cat === "pulang") {
+        if (hasUnlockedResidential() && !station.isResidential) w.pulang = (w.pulang || 0) + val;
+        return;
+      }
+      if (availCats.includes(cat) && !nodeAcceptsCat(station, cat)) {
+        w[cat] = (w[cat] || 0) + val;
+      }
+    };
+
+    if (h >= 5 && h < 8) {
+      // Morning outbound rush from residential areas!
+      addW("pasar", h < 7 ? 5.0 : 2.6);
+      addW("sekolah", h >= 6 ? 5.2 : 2.0);
+      addW("kerja", h >= 6 ? 4.4 : 1.5);
+      addW("rs", 1.2);
+      addW("luarkota", 1.4);
+    } else if (h >= 8 && h < 12) {
+      // Clinic hours, office & daytime market/tourism
+      addW("rs", 3.6);
+      addW("kerja", 2.4);
+      addW("pasar", 2.2);
+      addW("wisata", 2.8);
+      addW("cafe", 1.0);
+      addW("luarkota", 1.6);
+      addW("pulang", 0.9);
+    } else if (h >= 12 && h < 16) {
+      // School dismissal (13:00-15:30) + tourism peak
+      addW("wisata", 3.4);
+      addW("cafe", 2.0);
+      addW("pulang", h >= 13 ? 4.8 : 1.6);
+      addW("rs", 1.4);
+      addW("luarkota", 1.6);
+      addW("kerja", 1.2);
+    } else if (h >= 16 && h < 20) {
+      // Office dismissal + evening cafe hangout!
+      addW("pulang", h < 19 ? 5.2 : 3.2);
+      addW("cafe", 4.4);
+      addW("wisata", 1.2);
+      addW("luarkota", 1.8);
+      addW("rs", 0.8);
+    } else if (h >= 20 && h < 24) {
+      // Nightlife cafe, late return home, night buses
+      addW("cafe", 3.4);
+      addW("pulang", 4.2);
+      addW("luarkota", 2.4);
+      addW("rs", 0.9);
+    } else {
+      // Quiet early morning (00:00 - 04:59)
+      addW("luarkota", 2.5);
+      addW("rs", 1.6);
+      addW("kerja", 1.0);
+      addW("pasar", h >= 4 ? 2.5 : 0.4);
+      addW("pulang", 1.2);
+    }
+
+    const keys = Object.keys(w);
+    if (keys.length === 0) {
+      const fallback = availCats.filter((c) => !nodeAcceptsCat(station, c));
+      if (fallback.length === 0) return { destCat: "pulang", purposeCat: "kerja" };
+      const c = fallback[Math.floor(Math.random() * fallback.length)];
+      return { destCat: c, purposeCat: c };
+    }
+    let sum = 0;
+    for (const k of keys) sum += w[k];
+    let r = Math.random() * sum;
+    let picked = keys[0];
+    for (const k of keys) {
+      r -= w[k];
+      if (r <= 0) {
+        picked = k;
+        break;
+      }
+    }
+    // Returning riders keep a meaningful purposeCat for mission progress!
+    let purposeCat = picked;
+    if (picked === "pulang") {
+      if (h >= 12 && h < 16) purposeCat = "sekolah";
+      else if (h >= 16 && h < 20) purposeCat = Math.random() < 0.7 ? "kerja" : "rs";
+      else purposeCat = Math.random() < 0.6 ? "cafe" : "kerja";
+    }
+    return { destCat: picked, purposeCat };
   }
 
   function spawnPassenger(station, forcedCat = null) {
     if (!station || !station.unlocked) return;
     if (station.passengers.length >= station.capacity + 4) return;
-    const cats = availableCategories().filter((c) => c !== station.cat);
-    if (cats.length === 0) return;
+    const availCats = availableCategories();
+    const cats = availCats.filter((c) => !nodeAcceptsCat(station, c));
+    if (cats.length === 0 && !hasUnlockedResidential()) return;
 
     let destCat = forcedCat;
+    let purposeCat = forcedCat;
     if (!destCat) {
       // Event skews demand slightly toward target category
       if (activeEvent && activeEvent.targetCat && cats.includes(activeEvent.targetCat) && Math.random() < 0.42) {
         destCat = activeEvent.targetCat;
+        purposeCat = destCat;
       } else {
-        destCat = cats[Math.floor(Math.random() * cats.length)];
+        const picked = pickScheduledPassenger(station, availCats);
+        destCat = picked.destCat;
+        purposeCat = picked.purposeCat;
       }
     }
 
     station.passengers.push({
       destCat,
+      purposeCat: purposeCat || destCat,
+      isReturn: destCat === "pulang",
       spawnedAt: simTime,
       visited: [station.id],
     });
   }
 
-  // BFS graph shortest hop count from startNodeId to any unlocked station of destCat
+  // BFS graph shortest hop count from startNodeId to any unlocked station accepting destCat
   function shortestHopsToCat(startNodeId, destCat, onlyLines = null) {
     const start = nodeById[startNodeId];
     if (!start) return Infinity;
-    if (start.cat === destCat) return 0;
+    if (nodeAcceptsCat(start, destCat)) return 0;
 
     const q = [{ id: startNodeId, dist: 0 }];
     const seen = new Set([startNodeId]);
@@ -1892,7 +2085,7 @@
             if (seen.has(nb)) continue;
             const nbn = nodeById[nb];
             if (!nbn || !nbn.unlocked) continue;
-            if (nbn.cat === destCat) return cur.dist + 1;
+            if (nodeAcceptsCat(nbn, destCat)) return cur.dist + 1;
             seen.add(nb);
             q.push({ id: nb, dist: cur.dist + 1 });
           }
@@ -1903,7 +2096,7 @@
   }
 
   function lineHasCat(line, cat) {
-    return line.stations.some((id) => nodeById[id] && nodeById[id].cat === cat);
+    return line.stations.some((id) => nodeAcceptsCat(nodeById[id], cat));
   }
 
   function canLineReachCat(line, startId, destCat) {
@@ -2019,24 +2212,33 @@
       deductCash(cost, msg, true);
     }
 
-    // Passenger spawning scales smoothly with day, economy conditions & promo campaign
+    // Passenger spawning scales smoothly with 24h commuter schedule, day, economy & promo campaign
     const unlockedCount = nodes.filter((n) => n.unlocked).length;
+    const clkNow = getGameClock();
     const evDemand = activeEvent ? activeEvent.demandMult : 1;
     const promoDemand = promoTimer > 0 ? 1.65 : 1;
-    const baseRate = (0.34 + day * 0.055) * (0.85 + unlockedCount * 0.07) * evDemand * promoDemand;
+    const baseRate = (0.34 + day * 0.055) * (0.85 + unlockedCount * 0.07) * clkNow.demandMult * evDemand * promoDemand;
     spawnAccum += step * baseRate;
     while (spawnAccum >= 1) {
       spawnAccum -= 1;
-      // weighted pick by demandBase
+      // Morning/early hours skew origins to residential suburban villages; afternoon/evening skew to downtown/facilities!
+      const isMorningOut = clkNow.hour >= 5 && clkNow.hour < 10;
+      const isReturnRush = clkNow.hour >= 13 && clkNow.hour < 21;
       const pool = nodes.filter((n) => n.unlocked);
       let total = 0;
-      for (const n of pool) total += n.demandBase;
+      const weights = pool.map((n) => {
+        let w = n.demandBase;
+        if (isMorningOut && n.isResidential) w *= 1.9;
+        if (isReturnRush && !n.isResidential) w *= 1.75;
+        total += w;
+        return w;
+      });
       let r = Math.random() * total;
       let picked = pool[0];
-      for (const n of pool) {
-        r -= n.demandBase;
+      for (let i = 0; i < pool.length; i++) {
+        r -= weights[i];
         if (r <= 0) {
-          picked = n;
+          picked = pool[i];
           break;
         }
       }
@@ -2249,13 +2451,14 @@
     let earnedHere = 0;
     let bonusHere = false;
 
-    // 1. Disembark arriving or smart-transfer passengers
+    // 1. Disembark arriving or smart-transfer passengers (supports multi-purpose nodes & return-home trips!)
     for (const p of bus.passengers) {
-      if (p.destCat === station.cat) {
+      if (nodeAcceptsCat(station, p.destCat)) {
         score += 1;
         deliveredHere += 1;
-        deliveredByCat[station.cat] = (deliveredByCat[station.cat] || 0) + 1;
-        const catMult = activeEvent && activeEvent.targetCat === station.cat ? activeEvent.fareMult : 1;
+        const creditCat = p.destCat === "pulang" ? (p.purposeCat || "kerja") : p.destCat;
+        deliveredByCat[creditCat] = (deliveredByCat[creditCat] || 0) + 1;
+        const catMult = activeEvent && activeEvent.targetCat === creditCat ? activeEvent.fareMult : 1;
         let globalMult = activeEvent && activeEvent.globalFareMult ? activeEvent.globalFareMult : 1;
         // Promo softens fare undercutting from online rivals!
         if (promoTimer > 0 && activeEvent && activeEvent.rivalBoost) globalMult = 1;
@@ -4658,6 +4861,15 @@
       ctx.restore();
     }
 
+    // Subtle 24-hour sky/atmosphere tint (dawn, midday, golden dusk, cool night)
+    const clkTint = getGameClock().tint;
+    if (clkTint && !clkTint.endsWith(", 0)")) {
+      ctx.save();
+      ctx.fillStyle = clkTint;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      ctx.restore();
+    }
+
     // 5. Player transit route lines (with subtle parallel offset for readability!)
     drawRouteLines();
 
@@ -5598,6 +5810,15 @@
         else targetCtx.lineTo(hx, hy);
       }
       targetCtx.closePath();
+    } else if (shape === "house") {
+      targetCtx.moveTo(x, y - r * 1.08);
+      targetCtx.lineTo(x + r * 1.05, y - r * 0.08);
+      targetCtx.lineTo(x + r * 0.75, y - r * 0.08);
+      targetCtx.lineTo(x + r * 0.75, y + r * 0.92);
+      targetCtx.lineTo(x - r * 0.75, y + r * 0.92);
+      targetCtx.lineTo(x - r * 0.75, y - r * 0.08);
+      targetCtx.lineTo(x - r * 1.05, y - r * 0.08);
+      targetCtx.closePath();
     } else if (shape === "star") {
       const spikes = 5;
       for (let i = 0; i < spikes * 2; i++) {
@@ -5725,7 +5946,13 @@
   }
 
   function updateUI() {
+    const clkUI = getGameClock();
     statDayEl.textContent = `Hari ${day}`;
+    if (statClockEl) {
+      statClockEl.textContent = clkUI.str;
+      statClockEl.title = `${clkUI.phase} • ${clkUI.hint}`;
+    }
+    if (statPhaseEl) statPhaseEl.textContent = clkUI.phase;
     dayBarEl.style.width = `${Math.min(100, (dayTimer / DAY_LENGTH_SEC) * 100)}%`;
     statScoreEl.textContent = score;
     statMoneyEl.textContent = fmtMoney(money);
@@ -5812,6 +6039,14 @@
     scName.textContent = n.name;
     scSub.textContent = `${CAT_INFO[n.cat].label} • ${n.sub}`;
     scCoords.textContent = `${n.lat.toFixed(4)}° S, ${n.lon.toFixed(4)}° E`;
+    if (scPurposes) {
+      const chips = (n.cats || [n.cat]).map((c) => {
+        const lbl = CAT_INFO[c] ? CAT_INFO[c].label : c;
+        return `<span class="sc-pchip">${lbl}</span>`;
+      });
+      if (n.isResidential) chips.push(`<span class="sc-pchip home">🏠 Asal & Pulang</span>`);
+      scPurposes.innerHTML = chips.join("");
+    }
     if (scStory) {
       scStory.textContent = NODE_STORIES[n.id] || `Warga ${n.short} menantikan pelayanan ANGKU.`;
     }

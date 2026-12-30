@@ -1412,6 +1412,45 @@ html, body {
   flex-shrink: 0;
 }
 
+.sub-clock {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #0f766e;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+}
+
+.sc-purposes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 5px 0 6px;
+}
+
+.sc-pchip {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(15, 118, 110, 0.09);
+  color: #0f766e;
+  border: 1px solid rgba(15, 118, 110, 0.2);
+}
+
+.sc-pchip.home {
+  background: rgba(71, 85, 105, 0.12);
+  color: #334155;
+  border-color: rgba(71, 85, 105, 0.25);
+}
+
+.lg-shape.pulang {
+  width: 10px;
+  height: 9px;
+  background: #475569;
+  clip-path: polygon(50% 0%, 100% 45%, 85% 45%, 85% 100%, 15% 100%, 15% 45%, 0% 45%);
+}
+
 .lg-shape.square, .lg-shape.pasar { border-radius: 2px; background: #ea580c; }
 .lg-shape.rs {
   position: relative;
@@ -1448,7 +1487,7 @@ html, body {
 .zoom-box {
   position: fixed;
   right: 14px;
-  top: 294px;
+  top: 318px;
   display: flex;
   flex-direction: column;
   gap: 4px;

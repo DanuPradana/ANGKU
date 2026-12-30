@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ANGKU — Angkutan Kuningan | Game Strategi Transit</title>
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -21,8 +21,9 @@
           </div>
         </div>
         <div class="stat-pill">
-          <span class="label">Hari</span>
+          <span class="label" id="stat-phase">🌅 Pagi</span>
           <span class="value" id="stat-day">Hari 1</span>
+          <span class="sub-clock" id="stat-clock" title="Waktu operasional 24 jam — memengaruhi jadwal berangkat & pulang penumpang">05:30</span>
           <div class="day-progress"><div id="day-bar"></div></div>
         </div>
         <div class="stat-pill">
@@ -126,6 +127,7 @@
       <div class="legend-item"><span class="lg-shape wisata"></span><span class="lg-label">Wisata</span><b class="lg-cnt" id="cnt-wisata">0</b></div>
       <div class="legend-item"><span class="lg-shape kerja"></span><span class="lg-label">Kerja</span><b class="lg-cnt" id="cnt-kerja">0</b></div>
       <div class="legend-item"><span class="lg-shape star-ext"></span><span class="lg-label">Luar Kota</span><b class="lg-cnt" id="cnt-luarkota">0</b></div>
+      <div class="legend-item" style="font-size:10px;color:#475569;"><span class="lg-shape pulang"></span><span class="lg-label">Pulang (Desa)</span></div>
       <div class="legend-item" id="legend-rival" style="margin-top:5px;padding-top:4px;border-top:1px dashed rgba(36,49,41,0.14);color:#7e22ce;"><span class="lg-shape rival"></span>Pesaing Online</div>
       <div style="margin-top:6px;padding-top:5px;border-top:1px solid rgba(36,49,41,0.1);font-size:10px;">
         Rekor: <strong id="stat-best">0</strong>
@@ -179,6 +181,7 @@
       <button class="sc-close" id="sc-close" title="Tutup">×</button>
     </div>
     <div class="sc-coords" id="sc-coords">-</div>
+    <div class="sc-purposes" id="sc-purposes"></div>
     <div class="sc-story" id="sc-story"></div>
     <div class="sc-stats">
       <span id="sc-wait">Menunggu: 0/5</span>
@@ -511,10 +514,10 @@
     </div>
   </div>
 
-  <script src="data/kuningan_map_data.js?v=12"></script>
-  <script src="data/kuningan_road_graph.js?v=12"></script>
-  <script src="js/audio.js?v=12"></script>
-  <script src="js/vehicle3d.js?v=12"></script>
-  <script src="js/game.js?v=12"></script>
+  <script src="data/kuningan_map_data.js?v=13"></script>
+  <script src="data/kuningan_road_graph.js?v=13"></script>
+  <script src="js/audio.js?v=13"></script>
+  <script src="js/vehicle3d.js?v=13"></script>
+  <script src="js/game.js?v=13"></script>
 </body>
 </html>
