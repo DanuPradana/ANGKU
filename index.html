@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ANGKU — Angkutan Kuningan | Game Strategi Transit</title>
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -118,11 +118,13 @@
     <div id="warnings-stack" class="warnings-stack"></div>
 
     <div id="legend-box" class="legend-box">
-      <div class="legend-title">Kategori Tujuan</div>
-      <div class="legend-item"><span class="lg-shape square"></span><span class="lg-label">Kota & Niaga</span><b class="lg-cnt" id="cnt-niaga">0</b></div>
-      <div class="legend-item"><span class="lg-shape diamond"></span><span class="lg-label">Sejarah & Budaya</span><b class="lg-cnt" id="cnt-sejarah">0</b></div>
-      <div class="legend-item"><span class="lg-shape circle"></span><span class="lg-label">Air & Telaga</span><b class="lg-cnt" id="cnt-air">0</b></div>
-      <div class="legend-item"><span class="lg-shape triangle"></span><span class="lg-label">Alam & Gunung</span><b class="lg-cnt" id="cnt-alam">0</b></div>
+      <div class="legend-title">Tujuan Penumpang</div>
+      <div class="legend-item"><span class="lg-shape pasar"></span><span class="lg-label">Ke Pasar</span><b class="lg-cnt" id="cnt-pasar">0</b></div>
+      <div class="legend-item"><span class="lg-shape rs"></span><span class="lg-label">Ke RS</span><b class="lg-cnt" id="cnt-rs">0</b></div>
+      <div class="legend-item"><span class="lg-shape sekolah"></span><span class="lg-label">Sekolah</span><b class="lg-cnt" id="cnt-sekolah">0</b></div>
+      <div class="legend-item"><span class="lg-shape cafe"></span><span class="lg-label">Ke Cafe</span><b class="lg-cnt" id="cnt-cafe">0</b></div>
+      <div class="legend-item"><span class="lg-shape wisata"></span><span class="lg-label">Wisata</span><b class="lg-cnt" id="cnt-wisata">0</b></div>
+      <div class="legend-item"><span class="lg-shape kerja"></span><span class="lg-label">Kerja</span><b class="lg-cnt" id="cnt-kerja">0</b></div>
       <div class="legend-item"><span class="lg-shape star-ext"></span><span class="lg-label">Luar Kota</span><b class="lg-cnt" id="cnt-luarkota">0</b></div>
       <div class="legend-item" id="legend-rival" style="margin-top:5px;padding-top:4px;border-top:1px dashed rgba(36,49,41,0.14);color:#7e22ce;"><span class="lg-shape rival"></span>Pesaing Online</div>
       <div style="margin-top:6px;padding-top:5px;border-top:1px solid rgba(36,49,41,0.1);font-size:10px;">
@@ -145,7 +147,7 @@
       <div class="tut-head">
         <div class="tut-badge-row">
           <span class="tut-badge">Panduan Singkat</span>
-          <span class="tut-step-num" id="tut-step-num">1 / 5</span>
+          <span class="tut-step-num" id="tut-step-num">1 / 6</span>
         </div>
         <button class="tut-skip" id="btn-tut-skip" title="Lewati panduan">Lewati</button>
       </div>
@@ -211,7 +213,7 @@
         <div class="feature-grid" style="margin-top:12px;">
           <div class="feature-item">
             <strong>🚐 3 Tipe Jalur</strong>
-            Angkutan Desa (Rp 8rb), Angkutan Umum (Rp 12rb), & Luar Kota ke Cirebon/Majalengka (Rp 24rb)!
+            Angdes (Rp 8rb), Umum (Rp 12rb), & Luar Kota ke Cirebon, Majalengka, Brebes, Ciamis & Banjar!
           </div>
           <div class="feature-item">
             <strong>📉 Tantangan Operasional</strong>
@@ -426,6 +428,18 @@
         </div>
       </div>
       <div class="modal-body bupati-report-body" style="max-height:74vh;overflow-y:auto;">
+        <div class="grade-banner" id="go-grade-banner">
+          <div class="grade-emblem grade-c" id="go-grade-letter">C</div>
+          <div class="grade-info">
+            <div class="grade-top-row">
+              <span class="grade-label">Peringkat Penyelesaian</span>
+              <span class="grade-pts" id="go-grade-pts">0 poin</span>
+            </div>
+            <div class="grade-verdict pass" id="go-grade-verdict">✅ DINYATAKAN BERHASIL</div>
+            <div class="grade-desc" id="go-grade-desc">Evaluasi kinerja berdasarkan capaian layanan, hari bertahan, kepuasan warga, dan kesehatan keuangan.</div>
+          </div>
+        </div>
+
         <div class="go-status-strip">
           <span class="go-status-lbl">Alasan Berakhir</span>
           <span id="gameover-reason">Salah satu terminal mengalami antrean terlalu panjang.</span>
@@ -497,10 +511,10 @@
     </div>
   </div>
 
-  <script src="data/kuningan_map_data.js?v=11"></script>
-  <script src="data/kuningan_road_graph.js?v=11"></script>
-  <script src="js/audio.js?v=11"></script>
-  <script src="js/vehicle3d.js?v=11"></script>
-  <script src="js/game.js?v=11"></script>
+  <script src="data/kuningan_map_data.js?v=12"></script>
+  <script src="data/kuningan_road_graph.js?v=12"></script>
+  <script src="js/audio.js?v=12"></script>
+  <script src="js/vehicle3d.js?v=12"></script>
+  <script src="js/game.js?v=12"></script>
 </body>
 </html>

@@ -141,21 +141,46 @@
   const scTerminalBtn = document.getElementById("sc-terminal-btn");
   const scClose = document.getElementById("sc-close");
 
-  // Categories mapped from real Kuningan destination types (+ Cirebon & Majalengka external hubs)
+  // Realistic daily passenger purposes mapped to real Kabupaten Kuningan hubs & 5 neighboring AKDP cities
   const CAT_INFO = {
-    niaga: { label: "Kota & Niaga", color: "#d97706", shape: "square" },
-    sejarah: { label: "Sejarah & Budaya", color: "#dc2626", shape: "diamond" },
-    air: { label: "Air & Telaga", color: "#0284c7", shape: "circle" },
-    alam: { label: "Alam & Gunung", color: "#16a34a", shape: "triangle" },
-    luarkota: { label: "Luar Kota (CRB/MJL)", color: "#4338ca", shape: "star" },
+    pasar: { label: "Ke Pasar", color: "#ea580c", shape: "square" },
+    rs: { label: "Ke RS", color: "#dc2626", shape: "cross" },
+    sekolah: { label: "Sekolah", color: "#2563eb", shape: "diamond" },
+    cafe: { label: "Ke Cafe", color: "#92400e", shape: "hex" },
+    wisata: { label: "Wisata", color: "#0d9488", shape: "triangle" },
+    kerja: { label: "Kerja", color: "#334155", shape: "circle" },
+    luarkota: { label: "Luar Kota (AKDP)", color: "#4338ca", shape: "star" },
   };
 
-  function typeToCat(t) {
-    if (t === "heritage") return "sejarah";
-    if (t === "water") return "air";
-    if (t === "mountain") return "alam";
+  // Authentic real-world destination purpose per node id
+  const NODE_PURPOSE_MAP = {
+    alun: "kerja",          // Kuningan Kota: Pemda & perkantoran
+    garawangi: "pasar",     // Sentra Pasar Garawangi
+    kadugede: "sekolah",    // Kawasan sekolah & kampus barat daya
+    linggarjati: "wisata",  // Gedung Naskah Linggarjati
+    waduk: "wisata",        // Waduk Darma
+    cibulan: "wisata",      // Wisata Ikan Dewa Cibulan
+    sangkanhurip: "cafe",   // Resto, cafe & penginapan
+    palutungan: "cafe",     // Coffee shop & kuliner lereng Ciremai
+    ciawigebang: "rs",      // RS KMC / layanan kesehatan & simpul timur
+    mandirancan: "kerja",   // Komuter kerja utara
+    cicerem: "wisata",      // Telaga Biru Cicerem
+    luragung: "pasar",      // Pasar Timur Luragung
+    maleber: "sekolah",     // Kawasan sekolah & ponpes
+    ciniru: "rs",           // Layanan kesehatan perbukitan selatan
+    subang: "wisata",       // Wisata lembah selatan
+    cidahu: "pasar",        // Pasar & niaga timur laut
+    cibingbin: "kerja",     // Simpul kerja perbatasan Jateng
+  };
+
+  const MOUNTAIN_NODE_IDS = new Set(["palutungan", "ciniru", "subang"]);
+  const isMountainNode = (nd) => Boolean(nd && MOUNTAIN_NODE_IDS.has(nd.id));
+
+  function typeToCat(t, id) {
     if (t === "external") return "luarkota";
-    return "niaga";
+    if (id && NODE_PURPOSE_MAP[id]) return NODE_PURPOSE_MAP[id];
+    if (t === "heritage" || t === "water" || t === "mountain") return "wisata";
+    return "kerja";
   }
 
   // 3 Distinct Route Types with DIFFERENT cost, bus price, tariff, upkeep, expansion limit & special facility!
@@ -230,11 +255,11 @@
       facilityCost: 85,
       facilityDesc: "+Rp 6rb tarif/penumpang luar kota",
       allowedClasses: ["elf", "medium", "bigbus"],
-      desc: "Akses CIREBON & MAJALENGKA! Tarif Rp 24rb & Big Bus Eksekutif.",
+      desc: "Akses 5 kota penghubung (CIREBON, MAJALENGKA, BREBES, CIAMIS, BANJAR)! Tarif Rp 24rb & Big Bus.",
     },
   };
 
-  // External neighboring gateway cities (Cirebon & Majalengka) placed accurately outside Kuningan border
+  // External neighboring gateway cities connected to Kabupaten Kuningan by AKDP corridors
   const EXTERNAL_NODES = [
     {
       id: "cirebon",
@@ -262,6 +287,48 @@
       y: 540,
       unlockWave: 0,
       demandBase: 1.15,
+      isExternal: true,
+    },
+    {
+      id: "brebes",
+      name: "Kab. Brebes (Jateng)",
+      short: "BREBES",
+      sub: "Gerbang Luar Kota Timur (AKDP)",
+      type: "external",
+      lat: -6.8716,
+      lon: 109.0372,
+      x: 1125,
+      y: 430,
+      unlockWave: 0,
+      demandBase: 1.1,
+      isExternal: true,
+    },
+    {
+      id: "ciamis",
+      name: "Kab. Ciamis",
+      short: "CIAMIS",
+      sub: "Gerbang Luar Kota Selatan (AKDP)",
+      type: "external",
+      lat: -7.3266,
+      lon: 108.3536,
+      x: 355,
+      y: 1068,
+      unlockWave: 0,
+      demandBase: 1.1,
+      isExternal: true,
+    },
+    {
+      id: "banjar",
+      name: "Kota Banjar",
+      short: "KOTA BANJAR",
+      sub: "Gerbang Luar Kota Tenggara (AKDP)",
+      type: "external",
+      lat: -7.3728,
+      lon: 108.5322,
+      x: 885,
+      y: 1042,
+      unlockWave: 0,
+      demandBase: 1.05,
       isExternal: true,
     },
   ];
@@ -349,6 +416,9 @@
     cibingbin: "Warga Cibingbin: \"Kami di perbatasan Jawa Tengah ingin terhubung ke ibu kota Kuningan!\"",
     cirebon: "Penumpang AKDP Cirebon: \"Banyak warga bekerja & kuliah lintas Cirebon–Kuningan setiap hari!\"",
     majalengka: "Penumpang AKDP Majalengka: \"Koneksi lintas barat ini mempermudah keluarga & dagangan.\"",
+    brebes: "Penumpang AKDP Brebes: \"Akses timur Kuningan–Ciledug–Brebes ramai pedagang & pekerja lintas provinsi!\"",
+    ciamis: "Penumpang AKDP Ciamis: \"Jalur selatan ini diandalkan mahasiswa, pedagang & warga Ciamis–Kuningan!\"",
+    banjar: "Penumpang AKDP Banjar: \"Warga tenggara berharap ada bus rutin langsung Kuningan–Kota Banjar!\"",
   };
 
   // Story reactions per mission giver (happy/thankful when completed, disappointed when failed!)
@@ -437,9 +507,9 @@
   const EVENTS = [
     {
       id: "festival_darma",
-      title: "🌊 Festival Waduk Darma — lonjakan wisatawan (+50% tarif air!)",
+      title: "🌊 Festival Waduk Darma — lonjakan wisatawan (+50% tarif wisata!)",
       duration: 24,
-      targetCat: "air",
+      targetCat: "wisata",
       fareMult: 1.5,
       demandMult: 1.45,
       speedMult: 1,
@@ -448,9 +518,9 @@
     },
     {
       id: "kabut_ciremai",
-      title: "🌫️ Kabut Tebal Ciremai — armada gunung melambat, tarif alam +60%!",
+      title: "🌫️ Kabut Tebal Ciremai — armada lereng melambat, tarif cafe +60%!",
       duration: 22,
-      targetCat: "alam",
+      targetCat: "cafe",
       fareMult: 1.6,
       demandMult: 1.25,
       speedMult: 1,
@@ -499,9 +569,9 @@
     },
     {
       id: "macet_wisata",
-      title: "🚦 Macet Pasar & Wisata — penumpang membludak, laju -18%!",
+      title: "🚦 Macet Pasar & Kuliner — penumpang pasar membludak, laju -18%!",
       duration: 22,
-      targetCat: "niaga",
+      targetCat: "pasar",
       fareMult: 1.3,
       demandMult: 1.55,
       speedMult: 0.82,
@@ -557,9 +627,9 @@
     },
     {
       id: "liburan_linggarjati",
-      title: "🏛️ Pekan Sejarah Linggarjati — ramai kunjungan budaya (+50% tarif!)",
+      title: "🏛️ Pekan Sejarah Linggarjati — ramai kunjungan wisata (+50% tarif!)",
       duration: 22,
-      targetCat: "sejarah",
+      targetCat: "wisata",
       fareMult: 1.5,
       demandMult: 1.45,
       speedMult: 1,
@@ -660,7 +730,7 @@
   let dayTimer = 0;
   let score = 0;
   let stolenByRival = 0;
-  let deliveredByCat = { niaga: 0, sejarah: 0, air: 0, alam: 0, luarkota: 0 };
+  let deliveredByCat = { pasar: 0, rs: 0, sekolah: 0, cafe: 0, wisata: 0, kerja: 0, luarkota: 0 };
   let promoTimer = 0; // seconds of active passenger/anti-rival promo campaign
   let money = 120; // in "ribu rupiah" (Rp 120rb)
   let lives = 3;
@@ -725,25 +795,31 @@
     },
     {
       icon: "🎫",
-      title: "2. Layani Penumpang & Transit",
-      text: "Tiap penumpang punya <strong>bentuk tujuan</strong>: <strong>■ Kotak</strong> (Kota), <strong>● Lingkaran</strong> (Air), <strong>◆ Berlian</strong> (Sejarah), <strong>▲ Segitiga</strong> (Gunung). Antar ke tujuan untuk mendapat kas!",
+      title: "2. Kenali Tujuan Penumpang",
+      text: "Tiap bentuk penumpang punya <strong>tujuan nyata</strong>: <strong>■ Pasar</strong>, <strong>✚ RS</strong>, <strong>◆ Sekolah</strong>, <strong>⬡ Cafe</strong>, <strong>▲ Wisata</strong>, <strong>● Kerja</strong>, & <strong>✦ Luar Kota</strong>. Antar sesuai bentuknya untuk dapat kas!",
       spot: ["#legend-box"],
     },
     {
+      icon: "➕",
+      title: "3. Tambah Armada di Jalur Padat",
+      text: "Bila antrean penumpang mulai menumpuk atau jalur ramai, pilih jalur di panel kiri lalu klik tombol <strong>+ Armada</strong> untuk menambah bus/angkot! Ingat, setiap unit menambah <strong>Biaya/hr</strong>.",
+      spot: ["#btn-buy-bus"],
+    },
+    {
       icon: "🚌",
-      title: "3. Atur Jalur & Armada 3D",
+      title: "4. Atur Jalur & Armada 3D",
       text: "Di panel kiri: <strong>seret ⋮⋮</strong> untuk mengurutkan jalur, klik <strong>✏️</strong> untuk ubah nama, warna, rute berputar (<strong>Loop</strong>), atau servis & modifikasi armada 3D (AC, Turbo, Suspensi).",
       spot: ["#routes-sidebar"],
     },
     {
       icon: "🏗️",
-      title: "4. Upgrade Halte → Terminal",
-      text: "<strong>Klik titik Halte</strong> mana pun di peta untuk melihat info & menaikkan levelnya. Untuk membuka <strong>Jalur Luar Kota</strong> (Cirebon/Majalengka), Halte wajib di-upgrade jadi <strong>Terminal</strong>!",
+      title: "5. Upgrade Halte → Terminal",
+      text: "<strong>Klik titik Halte</strong> mana pun di peta untuk menaikkan levelnya. Untuk membuka <strong>Jalur Luar Kota</strong> (Cirebon, Majalengka, Brebes, Ciamis & Banjar), Halte wajib di-upgrade jadi <strong>Terminal</strong>!",
       spot: ["#btn-buy-line"],
     },
     {
       icon: "🏛️",
-      title: "5. Jaga Kas, Misi & Reputasi",
+      title: "6. Jaga Kas, Misi & Reputasi",
       text: "Pantau <strong>Biaya/hr</strong> & <strong>Kepuasan</strong>. Kerjakan tombol <strong>🏛️ Misi</strong> (Request Bupati/Warga), gunakan <strong>Promo</strong> untuk lawan ojol online, dan klik <strong>🏦 Bank</strong> jika kas mencapai Rp 0!",
       spot: ["#btn-dishub", "#btn-bank"],
     },
@@ -1353,7 +1429,7 @@
     dayTimer = 0;
     score = 0;
     stolenByRival = 0;
-    deliveredByCat = { niaga: 0, sejarah: 0, air: 0, alam: 0, luarkota: 0 };
+    deliveredByCat = { pasar: 0, rs: 0, sekolah: 0, cafe: 0, wisata: 0, kerja: 0, luarkota: 0 };
     promoTimer = 0;
     money = 120;
     gameStartRealTime = Date.now();
@@ -1413,7 +1489,7 @@
       short: raw.short,
       sub: raw.sub,
       type: raw.type,
-      cat: typeToCat(raw.type),
+      cat: typeToCat(raw.type, raw.id),
       lat: raw.lat,
       lon: raw.lon,
       x: raw.x,
@@ -1472,13 +1548,13 @@
     spawnBusOnLine(lines[0], 0);
     spawnBusOnLine(lines[0], 2, -1);
 
-    // Seed initial waiting passengers on starter towns
-    spawnPassenger(nodeById["alun"], "air");
-    spawnPassenger(nodeById["alun"], "sejarah");
-    spawnPassenger(nodeById["waduk"], "niaga");
-    spawnPassenger(nodeById["linggarjati"], "air");
-    spawnPassenger(nodeById["garawangi"], "air");
-    spawnPassenger(nodeById["garawangi"], "sejarah");
+    // Seed initial waiting passengers on starter towns (realistic purposes!)
+    spawnPassenger(nodeById["alun"], "wisata");
+    spawnPassenger(nodeById["alun"], "sekolah");
+    spawnPassenger(nodeById["waduk"], "kerja");
+    spawnPassenger(nodeById["linggarjati"], "pasar");
+    spawnPassenger(nodeById["garawangi"], "kerja");
+    spawnPassenger(nodeById["garawangi"], "wisata");
 
     if (mode === "sandbox") {
       lines[1].stations = ["cicerem", "mandirancan", "sangkanhurip", "alun", "garawangi"];
@@ -1513,7 +1589,7 @@
         goal: 8,
         progressLabel: () => `${Math.min(8, score - startScore)}/8 penumpang`,
       });
-      createPassengerTypeMission("air");
+      createPassengerTypeMission("wisata");
     }
 
     hideStationCard();
@@ -1631,7 +1707,7 @@
       base += line.capacityLevel * 12;
     }
     // Authentic Kuningan terrain factor: mountain climb slows slightly (Suspensi Gunung counters this!)
-    const isMountain = fromNode.cat === "alam" || toNode.cat === "alam";
+    const isMountain = isMountainNode(fromNode) || isMountainNode(toNode);
     const hasSusp = bus && bus.mods && bus.mods.suspensi;
     if (isMountain && !hasSusp) {
       base *= activeEvent && activeEvent.fog ? 0.64 : 0.84;
@@ -2017,7 +2093,7 @@
         // Gradual fleet condition wear while operating (faster on mountain / bad roads)
         if (mode === "challenge") {
           const cls = BUS_CLASSES[bus.classType] || BUS_CLASSES.angkot;
-          const isMountain = fromNode.cat === "alam" || toNode.cat === "alam";
+          const isMountain = isMountainNode(fromNode) || isMountainNode(toNode);
           let wear = 0.55 * cls.wearMult;
           if (isMountain) wear *= 1.35;
           if (activeEvent && (activeEvent.id === "jalan_rusak" || activeEvent.id === "longsor_selatan")) wear *= 1.45;
@@ -2671,48 +2747,66 @@
   };
 
   const PASSENGER_MISSION_TEMPLATES = {
-    niaga: {
-      icon: "🟧",
-      title: "Penumpang Kota & Niaga",
-      desc: "Layani {G} penumpang menuju pusat niaga/kecamatan (Kuningan Kota, Garawangi, Kadugede, Ciawigebang, dll.).",
+    pasar: {
+      icon: "🛒",
+      title: "Penumpang Ke Pasar",
+      desc: "Layani {G} warga yang berangkat belanja & berdagang ke pasar (Garawangi / Luragung / Cidahu).",
       goalBase: 5,
       rewardMoney: 65,
       rewardSat: 6,
       penaltySat: 5,
     },
-    sejarah: {
-      icon: "🟥",
-      title: "Wisatawan Sejarah & Budaya",
-      desc: "Angkut {G} wisatawan menuju destinasi sejarah (Linggarjati / Mandirancan).",
+    rs: {
+      icon: "🏥",
+      title: "Penumpang Ke Rumah Sakit",
+      desc: "Antarkan {G} warga menuju layanan kesehatan & RS (Ciawigebang / Ciniru).",
       goalBase: 4,
-      rewardMoney: 75,
+      rewardMoney: 85,
+      rewardSat: 8,
+      penaltySat: 6,
+    },
+    sekolah: {
+      icon: "🎓",
+      title: "Pelajar & Mahasiswa",
+      desc: "Pastikan {G} pelajar tiba tepat waktu di kawasan sekolah & kampus (Kadugede / Maleber).",
+      goalBase: 4,
+      rewardMoney: 70,
       rewardSat: 7,
       penaltySat: 5,
     },
-    air: {
-      icon: "🟦",
-      title: "Wisatawan Air & Telaga",
-      desc: "Penuhi kebutuhan {G} pengunjung wisata air (Waduk Darma, Cibulan, Sangkanhurip, Telaga Biru).",
-      goalBase: 5,
+    cafe: {
+      icon: "☕",
+      title: "Pengunjung Cafe & Kuliner",
+      desc: "Layani {G} penumpang menuju kawasan cafe & nongkrong (Sangkanhurip / Palutungan).",
+      goalBase: 4,
       rewardMoney: 80,
       rewardSat: 7,
       penaltySat: 5,
     },
-    alam: {
-      icon: "🟩",
-      title: "Wisatawan Alam & Gunung",
-      desc: "Antarkan {G} pendaki/wisatawan ke kawasan alam (Palutungan, Ciniru, Subang).",
-      goalBase: 4,
-      rewardMoney: 95,
+    wisata: {
+      icon: "🏞️",
+      title: "Wisatawan Kuningan",
+      desc: "Angkut {G} wisatawan ke destinasi unggulan (Linggarjati, Waduk Darma, Cibulan, Telaga Biru, Subang).",
+      goalBase: 5,
+      rewardMoney: 85,
       rewardSat: 8,
-      penaltySat: 6,
+      penaltySat: 5,
+    },
+    kerja: {
+      icon: "💼",
+      title: "Komuter & Pekerja",
+      desc: "Antarkan {G} pekerja ke pusat pemerintahan & perkantoran (Kuningan Kota, Mandirancan, Cibingbin).",
+      goalBase: 5,
+      rewardMoney: 75,
+      rewardSat: 6,
+      penaltySat: 5,
     },
     luarkota: {
       icon: "⭐",
       title: "Penumpang Luar Kota (AKDP)",
-      desc: "Gunakan 🚍 Jalur Luar Kota & antarkan {G} penumpang menuju CIREBON atau MAJALENGKA!",
+      desc: "Gunakan 🚍 Jalur Luar Kota & antarkan {G} penumpang menuju Cirebon, Majalengka, Brebes, Ciamis, atau Kota Banjar!",
       goalBase: 3,
-      rewardMoney: 150,
+      rewardMoney: 160,
       rewardSat: 10,
       penaltySat: 7,
       penaltyMoney: 20,
@@ -2881,7 +2975,7 @@
 
     const pool = [];
 
-    // 0. Kebutuhan Tiap Tipe Penumpang (Niaga, Sejarah, Air, Alam, Luar Kota)
+    // 0. Kebutuhan Tiap Tipe Penumpang (Pasar, RS, Sekolah, Cafe, Wisata, Kerja, Luar Kota)
     if (activeByKind("penumpang") < 2) {
       const availCats = availableCategories().filter(
         (c) => PASSENGER_MISSION_TEMPLATES[c] && !missions.some((m) => m.key === `pax_${c}`)
@@ -3587,7 +3681,7 @@
     penumpang_sepi: {
       title: "Hari Sepi Penumpang",
       severity: "warn",
-      sol: "Gunakan tombol Promo untuk mendongkrak minat +65%, dan pastikan rute menghubungkan kategori tujuan berbeda (Air, Sejarah, Alam, Niaga).",
+      sol: "Gunakan tombol Promo untuk mendongkrak minat +65%, dan pastikan rute menghubungkan beragam tujuan warga (Pasar, RS, Sekolah, Cafe, Wisata, Kerja).",
     },
     pesaing_online: {
       title: "Persaingan Transportasi Online (Ojol)",
@@ -3647,7 +3741,7 @@
     gagal_penumpang: {
       title: "Misi Kebutuhan Tipe Penumpang Tidak Tercapai",
       severity: "warn",
-      sol: "Pastikan rute melayani seluruh kategori tujuan (Kota/Niaga, Sejarah, Air, Alam, dan Jalur Luar Kota untuk Cirebon/Majalengka).",
+      sol: "Pastikan rute melayani seluruh tujuan nyata warga (Pasar, RS, Sekolah, Cafe, Wisata, Kerja, dan Jalur Luar Kota ke Cirebon/Majalengka/Brebes/Ciamis/Banjar).",
     },
     pinjaman_gagal: {
       title: "Gagal Bayar Pinjaman Bank Daerah",
@@ -3670,51 +3764,113 @@
   function computeBupatiReview(reason) {
     const nm = currentPlayer.name || "CEO ANGKU";
     const rLow = (reason || "").toLowerCase();
+    const loanFailed = rLow.includes("pinjaman") || rLow.includes("penagihan");
+    const satZero = rLow.includes("kepuasan");
+    const akdpLinesCount = lines.filter((l) => l.routeType === "luar_kota").length;
+    const termCount = nodes.filter((n) => n.unlocked && !n.isExternal && n.isTerminal).length;
+
+    // Objective evaluation score for Grade E -> S
+    let pts = Math.round(
+      score * 0.9 +
+      day * 10 +
+      satisfaction * 0.35 +
+      missionsCompletedCount * 12 +
+      Math.min(25, akdpLinesCount * 15) +
+      Math.min(20, termCount * 10) -
+      missionsFailedCount * 6 -
+      (loanFailed ? 45 : 0) -
+      (satZero ? 45 : 0)
+    );
+    pts = Math.max(0, pts);
+
+    let grade = "E";
+    let passed = false;
+    let gradeDesc = "Mandat operasional belum tercapai — evaluasi menyeluruh diperlukan.";
     let stars = 1;
     let stamp = "PERLU EVALUASI";
     let stampCls = "warn";
     let title = "Evaluasi Berat — Perlu Pembenahan";
     let comment = "";
 
-    if (rLow.includes("pinjaman") || rLow.includes("penagihan")) {
+    if (loanFailed) {
+      grade = day >= 4 && pts >= 35 ? "D" : "E";
+      passed = false;
       stars = Math.max(1, day >= 5 ? 2 : 1);
       stamp = "GAGAL BAYAR";
       stampCls = "crit";
+      gradeDesc = "Dinyatakan belum berhasil karena mengalami gagal bayar pinjaman Bank Daerah.";
       title = "Evaluasi Keuangan Daerah — Gagal Bayar";
       comment = `"Saya kecewa, ${nm}. Pengelolaan kas ANGKU mengalami gagal bayar saat jatuh tempo. Pemerintah Daerah harus mengambil alih sementara untuk menyelamatkan anggaran. Pelajari kembali manajemen armada & pinjaman!"`;
-    } else if (rLow.includes("kepuasan")) {
+    } else if (satZero) {
+      grade = "E";
+      passed = false;
       stars = 1;
       stamp = "DIBERHENTIKAN";
       stampCls = "crit";
+      gradeDesc = "Dinyatakan gagal karena indeks kepuasan masyarakat jatuh ke titik 0%.";
       title = "Krisis Kepercayaan Publik";
       comment = `"${nm}, indeks kepuasan masyarakat jatuh ke titik terendah. Warga kembali meragukan layanan ANGKU. Dengarkan aspirasi & keluhan warga lebih cepat pada kesempatan berikutnya."`;
-    } else if (score >= 90 || day >= 8) {
+    } else if (pts >= 180 && satisfaction >= 70) {
+      grade = "S";
+      passed = true;
+      stars = 5;
+      stamp = "ISTIMEWA";
+      stampCls = "great";
+      gradeDesc = "Predikat tertinggi! Transformasi angkutan umum Kabupaten Kuningan dinilai sukses luar biasa.";
+      title = "CEO Legendaris Kabupaten Kuningan!";
+      comment = `"Luar biasa, ${nm}! Di bawah kepemimpinanmu, ANGKU meraih peringkat S dengan ${score} perjalanan selama ${day} hari dan kepuasan ${satisfaction}%. Transisi dari swasta ke Pemda terbukti sukses besar!"`;
+    } else if (pts >= 125) {
+      grade = "A";
+      passed = true;
       stars = 5;
       stamp = "SANGAT BAIK";
       stampCls = "great";
+      gradeDesc = "Berhasil melampaui target Pemda! Jaringan rapi, warga puas, dan keuangan sehat.";
       title = "CEO Teladan Kabupaten Kuningan!";
-      comment = `"Luar biasa, ${nm}! Di bawah kepemimpinanmu, ANGKU berhasil melayani ${score} perjalanan selama ${day} hari dengan kepuasan ${satisfaction}%. Transisi dari swasta ke Pemda terbukti sukses besar — terima kasih atas dedikasimu!"`;
-    } else if (score >= 50 || day >= 5) {
+      comment = `"Kerja sangat membanggakan, ${nm}! Warga Kuningan bangga naik ANGKU. Dengan ${score} penumpang terlayani hingga Hari ${day}, Anda dinyatakan berhasil memimpin BUMD dengan sangat baik!"`;
+    } else if (pts >= 85) {
+      grade = "B";
+      passed = true;
       stars = 4;
       stamp = "BAIK";
       stampCls = "good";
-      title = "Kinerja Sangat Baik";
-      comment = `"Kerja hebat, ${nm}! Warga mulai bangga menggunakan ANGKU. Dengan ${score} penumpang terlayani hingga Hari ${day}, ini fondasi yang kuat meski masih ada beberapa kendala operasional yang perlu dirapikan."`;
-    } else if (score >= 25 || day >= 3) {
+      gradeDesc = "Berhasil memenuhi target layanan utama Kabupaten Kuningan dengan cukup stabil.";
+      title = "Kinerja Baik — Target Tercapai";
+      comment = `"Kerja bagus, ${nm}! Layanan ANGKU berjalan baik hingga Hari ${day} (${score} penumpang). Sedikit pembenahan pada efisiensi armada & pesaing online akan membawamu ke peringkat A atau S."`;
+    } else if (pts >= 55) {
+      grade = "C";
+      passed = true;
       stars = 3;
       stamp = "CUKUP";
       stampCls = "ok";
-      title = "Cukup Baik — Perlu Evaluasi";
-      comment = `"Terima kasih atas usaha pertamamu, ${nm}. Layanan ANGKU sudah berjalan hingga Hari ${day}, namun masih perlu penataan rute & jadwal agar lebih efisien menghadapi ojol dan dinamika ekonomi daerah."`;
-    } else {
+      gradeDesc = "Lulus evaluasi dasar! Operasional berjalan, namun masih perlu peningkatan kapasitas & rute.";
+      title = "Cukup Baik — Lulus Evaluasi Dasar";
+      comment = `"Terima kasih atas usaha pertamamu, ${nm}. Kamu berhasil mencapai target dasar hingga Hari ${day}. Tingkatkan jangkauan rute ke pasar, RS, sekolah & luar kota untuk hasil lebih tinggi."`;
+    } else if (pts >= 30) {
+      grade = "D";
+      passed = false;
       stars = 2;
-      stamp = "PERLU EVALUASI";
+      stamp = "KURANG";
       stampCls = "warn";
+      gradeDesc = "Belum berhasil mencapai standar minimal Pemda Kuningan — silakan coba strategi baru.";
       title = "Masa Percobaan Belum Optimal";
-      comment = `"Awal yang cukup menantang, ${nm}. Mengambil alih angkutan dari swasta memang tidak mudah — manfaatkan rute berputar (Loop), jaga kondisi armada, dan kendalikan biaya harian agar ANGKU bertahan lebih lama!"`;
+      comment = `"Awal yang cukup menantang, ${nm}. Mengambil alih angkutan dari swasta memang tidak mudah — tambah armada di jalur ramai, buat rute Loop, dan kendalikan biaya harian agar berhasil!"`;
+    } else {
+      grade = "E";
+      passed = false;
+      stars = 1;
+      stamp = "GAGAL";
+      stampCls = "crit";
+      gradeDesc = "Layanan berhenti terlalu dini — perlu penataan rute dan penambahan armada lebih cepat.";
+      title = "Operasional Belum Berhasil";
+      comment = `"Sayang sekali, ${nm}, ANGKU berhenti terlalu cepat di Hari ${day}. Ikuti Panduan Singkat untuk menyambung rute dan menambah armada sejak awal permainan!"`;
     }
 
     return {
+      grade,
+      passed,
+      pts,
+      gradeDesc,
       stars: "⭐".repeat(stars) + "☆".repeat(5 - stars),
       stamp,
       stampCls,
@@ -3726,6 +3882,20 @@
   function renderGameOverResume(reason) {
     const rev = computeBupatiReview(reason);
     const nm = currentPlayer.name || "CEO ANGKU";
+    const gradeLetterEl = document.getElementById("go-grade-letter");
+    const gradePtsEl = document.getElementById("go-grade-pts");
+    const gradeVerdictEl = document.getElementById("go-grade-verdict");
+    const gradeDescEl = document.getElementById("go-grade-desc");
+    if (gradeLetterEl) {
+      gradeLetterEl.textContent = rev.grade;
+      gradeLetterEl.className = `grade-emblem grade-${rev.grade.toLowerCase()}`;
+    }
+    if (gradePtsEl) gradePtsEl.textContent = `${rev.pts} poin`;
+    if (gradeVerdictEl) {
+      gradeVerdictEl.textContent = rev.passed ? "✅ DINYATAKAN BERHASIL" : "❌ TIDAK BERHASIL";
+      gradeVerdictEl.className = `grade-verdict ${rev.passed ? "pass" : "fail"}`;
+    }
+    if (gradeDescEl) gradeDescEl.textContent = rev.gradeDesc;
     const docNo = document.getElementById("go-doc-no");
     if (docNo) {
       const code = String(100 + ((score * 7 + day * 13) % 899));
@@ -4250,7 +4420,9 @@
       localStorage.setItem("jalur_kuningan_best", String(bestScore));
     }
     renderGameOverResume(reason);
-    const payload = buildResultPayload(reason);
+    const rev = computeBupatiReview(reason);
+    const taggedReason = `${reason} [Rank ${rev.grade} • ${rev.passed ? "BERHASIL" : "TIDAK BERHASIL"}]`;
+    const payload = buildResultPayload(taggedReason);
     saveResultToExcelDB(payload);
     gameoverOverlay.classList.remove("hidden");
   }
@@ -4262,7 +4434,7 @@
     const tn = nodeById[toId];
     if (((fn && fn.isExternal) || (tn && tn.isExternal)) && line.routeType !== "luar_kota") {
       sfx.warn();
-      showBanner("🚍 Gunakan tipe Jalur Luar Kota (buka lewat + Jalur Baru atau ✏️ Atur) untuk menghubungkan Cirebon & Majalengka!", true, 4.2);
+      showBanner("🚍 Gunakan tipe Jalur Luar Kota (buka lewat + Jalur Baru atau ✏️ Atur) untuk menghubungkan Cirebon, Majalengka, Brebes, Ciamis & Banjar!", true, 4.2);
       return;
     }
     // Luar Kota routes strictly require Terminal status on BOTH endpoints!
@@ -5412,6 +5584,20 @@
       targetCtx.lineTo(x + r * 1.08, y + r * 0.82);
       targetCtx.lineTo(x - r * 1.08, y + r * 0.82);
       targetCtx.closePath();
+    } else if (shape === "cross") {
+      const arm = r * 1.05;
+      const thick = r * 0.48;
+      targetCtx.roundRect(x - thick / 2, y - arm, thick, arm * 2, 1.2);
+      targetCtx.roundRect(x - arm, y - thick / 2, arm * 2, thick, 1.2);
+    } else if (shape === "hex") {
+      for (let i = 0; i < 6; i++) {
+        const ang = (Math.PI / 3) * i - Math.PI / 6;
+        const hx = x + Math.cos(ang) * r * 1.06;
+        const hy = y + Math.sin(ang) * r * 1.06;
+        if (i === 0) targetCtx.moveTo(hx, hy);
+        else targetCtx.lineTo(hx, hy);
+      }
+      targetCtx.closePath();
     } else if (shape === "star") {
       const spikes = 5;
       for (let i = 0; i < spikes * 2; i++) {
@@ -5546,7 +5732,7 @@
     statBestEl.textContent = bestScore;
 
     // Live per-category passenger delivery counts inside Legend
-    for (const cat of ["niaga", "sejarah", "air", "alam", "luarkota"]) {
+    for (const cat of ["pasar", "rs", "sekolah", "cafe", "wisata", "kerja", "luarkota"]) {
       const el = document.getElementById(`cnt-${cat}`);
       if (el) el.textContent = String(deliveredByCat[cat] || 0);
     }
