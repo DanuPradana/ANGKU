@@ -260,8 +260,8 @@ html, body {
   position: fixed;
   left: 14px;
   top: 76px;
-  width: 196px;
-  max-height: calc(100vh - 178px);
+  width: 214px;
+  max-height: calc(100vh - 96px);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -273,6 +273,45 @@ html, body {
   box-shadow: var(--shadow-sm);
   pointer-events: auto;
   z-index: 16;
+}
+
+.sidebar-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-actions .action-btn {
+  min-width: 0;
+  width: 100%;
+  padding: 5px 4px;
+  font-size: 10.2px;
+}
+
+.sidebar-actions .action-btn .cost {
+  font-size: 9.2px;
+}
+
+.route-edit-inline {
+  border: 1px solid rgba(36, 49, 41, 0.14);
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 7px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.12s ease;
+}
+
+.route-edit-inline:hover {
+  background: #0f766e;
+  border-color: #0f766e;
+  filter: brightness(1.05);
 }
 
 .rs-head {
@@ -319,7 +358,7 @@ html, body {
 /* Persistent warning chips shifted cleanly next to left sidebar */
 .warnings-stack {
   position: fixed;
-  left: 220px;
+  left: 238px;
   top: 76px;
   display: flex;
   flex-direction: column;
@@ -1400,12 +1439,12 @@ html, body {
   z-index: 12;
 }
 
-/* Hint pill */
+/* Hint pill cleanly placed at bottom-center-left away from sidebar */
 .hint-pill {
   position: fixed;
-  left: 14px;
-  bottom: 132px;
-  max-width: 265px;
+  left: 238px;
+  bottom: 14px;
+  max-width: 310px;
   background: rgba(255, 252, 245, 0.92);
   border: 1px solid var(--border);
   border-left: 4px solid #0f766e;
@@ -1453,7 +1492,7 @@ html, body {
   flex-direction: column;
   align-items: stretch;
   gap: 5px;
-  max-height: calc(100vh - 250px);
+  max-height: calc(100vh - 300px);
   overflow-y: auto;
   overflow-x: hidden;
   padding-right: 2px;
@@ -2258,7 +2297,7 @@ html, body {
 
 @media (min-width: 960px) {
   .hint-pill {
-    bottom: 84px;
+    bottom: 16px;
   }
 }
 

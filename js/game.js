@@ -4921,7 +4921,7 @@
     routesBar.innerHTML = "";
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      const btn = document.createElement("button");
+      const btn = document.createElement("div");
       btn.className = "route-chip" + (i === selectedLineId ? " active" : "");
       btn.draggable = true;
       btn.dataset.idx = String(i);
@@ -4940,7 +4940,16 @@
           <span>${line.isLoop && stops >= 3 ? "🔄 " : ""}${rt.icon} ${line.name}</span>
           <small>${stops}/${maxStopsForLine(line)}t • ${buses}b${buses > 0 ? ` • <b class="${avgCls}">${avg}%</b>` : ""}</small>
         </span>
+        <button type="button" class="route-edit-inline" title="Atur jalur & armada 3D ${line.name}">✏️</button>
       `;
+      const editBtn = btn.querySelector(".route-edit-inline");
+      editBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        selectedLineId = i;
+        renderRoutesBar();
+        updateUI();
+        openRouteEditor("route");
+      });
       btn.addEventListener("click", () => {
         selectedLineId = i;
         sfx.click();
@@ -5486,7 +5495,9 @@
     activatePromo();
   });
 
-  btnEditLine.addEventListener("click", () => openRouteEditor("route"));
+  if (btnEditLine) {
+    btnEditLine.addEventListener("click", () => openRouteEditor("route"));
+  }
   btnCloseRouteEdit.addEventListener("click", closeRouteEditor);
   btnSaveRouteEdit.addEventListener("click", saveRouteEditor);
   btnDeleteLineModal.addEventListener("click", () => deleteLine(selectedLineId));

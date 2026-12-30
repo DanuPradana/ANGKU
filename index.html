@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Jalur Kuningan — Game Strategi Transit & Wisata</title>
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -75,16 +75,42 @@
       <button id="event-action-btn" class="event-action-btn hidden"></button>
     </div>
 
-    <!-- Left Sidebar: Unlimited Route List with Drag & Drop Reordering -->
+    <!-- Left Sidebar: Unlimited Route List with Drag & Drop + Inline Edit + Quick Actions -->
     <aside id="routes-sidebar" class="routes-sidebar">
       <div class="rs-head">
         <div>
           <strong>Jalur Aktif <span id="routes-count">0</span></strong>
-          <small>Seret ⋮⋮ untuk atur urutan</small>
+          <small>Seret ⋮⋮ urutkan • klik ✏️ atur</small>
         </div>
         <button class="rs-add-btn" id="btn-sidebar-add" title="Buka Jalur Baru">+</button>
       </div>
       <div class="routes-bar" id="routes-bar"></div>
+      <div class="sidebar-actions">
+        <button class="action-btn" id="btn-buy-bus" title="Tambah 1 armada shuttle di jalur terpilih">
+          <span>+ Armada</span>
+          <span class="cost" id="cost-bus">Rp 85rb</span>
+        </button>
+        <button class="action-btn" id="btn-buy-line" title="Buka jalur baru (Angkutan Desa, Angkutan Umum, atau Luar Kota)">
+          <span>+ Jalur Baru</span>
+          <span class="cost" id="cost-line">Rp 90rb+</span>
+        </button>
+        <button class="action-btn" id="btn-buy-upgrade" title="Perbesar kapasitas & kecepatan armada di jalur terpilih">
+          <span>Bus Besar</span>
+          <span class="cost" id="cost-upgrade">Rp 110rb</span>
+        </button>
+        <button class="action-btn" id="btn-buy-road" title="Aspal hotmix: +18% kecepatan semua armada">
+          <span>Jalan Mulus</span>
+          <span class="cost" id="cost-road">Rp 140rb</span>
+        </button>
+        <button class="action-btn promo-btn" id="btn-promo" title="Luncurkan promo tarif untuk datangkan penumpang & hadang pesaing online">
+          <span>Promo</span>
+          <span class="cost" id="cost-promo">Rp 30rb</span>
+        </button>
+        <button class="action-btn danger-btn" id="btn-clear-line" title="Hapus jalur terpilih">
+          <span>Hapus Jalur</span>
+          <span class="cost" style="color:#dc2626;">Jalur aktif</span>
+        </button>
+      </div>
     </aside>
 
     <!-- Persistent Active Warnings Stack -->
@@ -111,41 +137,6 @@
       <button class="icon-btn" id="btn-zoom-in" title="Perbesar Peta">+</button>
       <button class="icon-btn" id="btn-zoom-out" title="Perkecil Peta">−</button>
       <button class="icon-btn" id="btn-zoom-reset" title="Pusatkan Peta">⌖</button>
-    </div>
-
-    <div class="hud-bottom">
-      <div class="dock">
-        <button class="action-btn edit-line-btn" id="btn-edit-line" title="Atur nama, warna, armada 3D & mode putar jalur terpilih">
-          <span>✏️ Atur</span>
-          <span class="cost" id="edit-line-sub">Jalur & 3D</span>
-        </button>
-        <div class="dock-sep"></div>
-        <div class="shop-bar">
-          <button class="action-btn" id="btn-buy-bus" title="Tambah 1 armada shuttle di jalur terpilih">
-            <span>+ Armada</span>
-            <span class="cost" id="cost-bus">Rp 85rb</span>
-          </button>
-          <button class="action-btn" id="btn-buy-line" title="Buka jalur baru (Angkutan Desa, Angkutan Umum, atau Luar Kota)">
-            <span>+ Jalur Baru</span>
-            <span class="cost" id="cost-line">Rp 90rb+</span>
-          </button>
-          <button class="action-btn" id="btn-buy-upgrade" title="Perbesar kapasitas & kecepatan armada di jalur terpilih">
-            <span>Bus Besar</span>
-            <span class="cost" id="cost-upgrade">Rp 110rb</span>
-          </button>
-          <button class="action-btn" id="btn-buy-road" title="Aspal hotmix: +18% kecepatan semua armada">
-            <span>Jalan Mulus</span>
-            <span class="cost" id="cost-road">Rp 140rb</span>
-          </button>
-          <button class="action-btn promo-btn" id="btn-promo" title="Luncurkan promo tarif untuk datangkan penumpang & hadang pesaing online">
-            <span>Promo</span>
-            <span class="cost" id="cost-promo">Rp 30rb</span>
-          </button>
-          <button class="action-btn danger-btn" id="btn-clear-line" title="Hapus jalur terpilih">
-            <span>Hapus Jalur</span>
-          </button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -454,10 +445,10 @@
     </div>
   </div>
 
-  <script src="data/kuningan_map_data.js?v=7"></script>
-  <script src="data/kuningan_road_graph.js?v=7"></script>
-  <script src="js/audio.js?v=7"></script>
-  <script src="js/vehicle3d.js?v=7"></script>
-  <script src="js/game.js?v=7"></script>
+  <script src="data/kuningan_map_data.js?v=8"></script>
+  <script src="data/kuningan_road_graph.js?v=8"></script>
+  <script src="js/audio.js?v=8"></script>
+  <script src="js/vehicle3d.js?v=8"></script>
+  <script src="js/game.js?v=8"></script>
 </body>
 </html>
